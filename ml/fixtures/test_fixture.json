@@ -1,0 +1,20 @@
+{
+  "source": "CT-GAN exp1_4142 (public research data), slices 108-191, 2x in-plane downsample",
+  "size_ijk": [
+    256,
+    256,
+    84
+  ],
+  "spacing": [
+    1.40625,
+    1.40625,
+    1.25
+  ],
+  "sphere_center_ijk": [
+    190,
+    114,
+    42
+  ],
+  "sphere_radius_voxels": 8,
+  "note": "Research demo. Not for clinical use."
+}
