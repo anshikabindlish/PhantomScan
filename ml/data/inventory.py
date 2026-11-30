@@ -7,7 +7,8 @@ Expected layout (made by unzipping data.zip):
     data/ctgan/scans/exp2/<uuid>/*.dcm            20 scans (open trial)
 
 Label types: FB = real cancer removed, FM = fake cancer injected (both TAMPERED);
-TM = real cancer, TB = healthy location (both untouched).
+TM = real cancer (untouched); TB = untouched scan with no cancer. TB rows carry x = y = slice = 0
+as a placeholder, so their i, j, k are left empty here.
 Verified: the label "slice" equals our k (slices sorted by ImagePositionPatient z, bottom to top);
 x is the column index i and y the row index j, so (i, j, k) = (x, y, slice).
 
@@ -54,9 +55,14 @@ def build(root: str):
         s["types"].add(t)
         if t in TAMPERED:
             s["tampered"] = "yes"
+        # TB rows with x = y = slice = 0 are "this scan is clean" placeholders, not a location.
+        placeholder = int(r["x"]) == 0 and int(r["y"]) == 0 and k == 0
         locations.append({"scan_id": scan_id, "patient_id": s["patient_id"], "path": path,
                           "tampered": "yes" if t in TAMPERED else "no", "type": t,
-                          "edit": TYPE_NAME.get(t, t), "i": int(r["x"]), "j": int(r["y"]), "k": k})
+                          "edit": TYPE_NAME.get(t, t),
+                          "i": "" if placeholder else int(r["x"]),
+                          "j": "" if placeholder else int(r["y"]),
+                          "k": "" if placeholder else k})
     return locations, list(scans.values())
 
 
