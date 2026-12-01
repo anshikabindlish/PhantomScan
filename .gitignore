@@ -56,3 +56,6 @@ Thumbs.db
 
 # Keep Kiro config tracked
 !.kiro/
+
+# model weights (share via Drive)
+ml/models/*.pt
