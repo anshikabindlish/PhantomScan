@@ -43,13 +43,13 @@
   - unit tests against a locally generated EC P-256 key (valid + corrupted sig)
   - _Requirements: 4.2, 4.3_
 
-- [ ] 6. Implement the sealer (`sealer.py`)
-  - [ ] 6.1 `seal(instance)`: digest -> idempotency check -> sign -> persist;
+- [x] 6. Implement the sealer (`sealer.py`)
+  - [x] 6.1 `seal(instance)`: digest -> idempotency check -> sign -> persist;
     no persist on KMS failure
     - _Requirements: 2.3, 3.1, 3.4_
-  - [ ] 6.2 `verify(instance)`: return UNSIGNED / TAMPERED / OK per the rules
+  - [x] 6.2 `verify(instance)`: return UNSIGNED / TAMPERED / OK per the rules
     - _Requirements: 4.1, 4.4_
-  - [ ] 6.3 Tests: seal-then-verify is OK; tampered pixel data -> TAMPERED;
+  - [x] 6.3 Tests: seal-then-verify is OK; tampered pixel data -> TAMPERED;
     no ledger entry -> UNSIGNED; KMS failure leaves no entry; double-seal -> one
     entry (Hypothesis round-trip for the OK case)
     - _Requirements: 2.3, 3.4, 4.1, 4.4_
