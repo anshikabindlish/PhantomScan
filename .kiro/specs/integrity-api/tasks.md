@@ -53,7 +53,7 @@
     `tampered_slices`/`suspicious_slices`; `off`/clean scan says so
   - _Requirements: 8.1, 8.2_
 
-- [ ] 7. Implement `FixtureSource` (`sources/fixture.py`)
+- [x] 7. Implement `FixtureSource` (`sources/fixture.py`)
   - load `scans.json`; map records to `ScanListItem` / `IntegrityData`; resolve
     `volume.nrrd` / `mask.nrrd` paths; return `None` for unknown scan or absent
     mask
