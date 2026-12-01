@@ -54,7 +54,7 @@
     entry (Hypothesis round-trip for the OK case)
     - _Requirements: 2.3, 3.4, 4.1, 4.4_
 
-- [ ] 7. Implement the Orthanc client (`orthanc.py`)
+- [x] 7. Implement the Orthanc client (`orthanc.py`)
   - `get_instance_dicom`, `get_instance_tags`, `get_changes(since, limit)` over
     the REST API with configurable base URL/credentials
   - unit tests against a fake HTTP layer
