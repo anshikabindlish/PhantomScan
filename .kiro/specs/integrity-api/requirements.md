@@ -21,7 +21,10 @@ The feature ships in two phases:
   `ml.analyze()` (physics + AI). The endpoint contract does not change between
   phases.
 
-Owner: Anshika (`backend/`). Follows `.kiro/steering/`.
+Owner: Anshika (`backend/`). Follows `.kiro/steering/`, including the
+`medical-safety` rules: public datasets only, PHI stripped, the "Research demo.
+Not for clinical use." notice present, and the AI `report` restricted to
+findings present in the input.
 
 ## Glossary
 
@@ -43,8 +46,8 @@ status so that I can pick one to open and see at a glance which are suspect.
 **Acceptance criteria:**
 
 1. WHEN the frontend calls `GET /scans` THEN the service SHALL return a JSON
-   array where each item has exactly `id` (str), `name` (str), `status`
-   (`signed_ok` | `signed_tampered` | `unsigned`), and `slices` (int).
+   array whose items match the `GET /scans` shape in `.kiro/steering/api.md`
+   exactly. The contract is defined there and is not restated here.
 2. The list SHALL include at least one scan of each of the three statuses in
    Phase 1.
 3. `slices` SHALL equal the number of slices (k positions) in that scan's volume.
@@ -58,10 +61,9 @@ summary together.
 **Acceptance criteria:**
 
 1. WHEN the frontend calls `GET /scans/{id}/integrity` THEN the service SHALL
-   return a JSON object matching the `api.md` shape exactly: `scan_id`,
-   `status`, `seal` (`checked_slices`, `tampered_slices`), `physics`
-   (`slice_scores`, `suspicious_slices`), `ai` (`status`, `score`, `box` or
-   null), `mask_url` (str or null), and `report` (str).
+   return a JSON object matching the integrity shape in `.kiro/steering/api.md`
+   exactly (field names, nesting, and enums). The contract is defined there and
+   is not restated here.
 2. `seal.tampered_slices`, `physics.suspicious_slices`, and the `ai.box` indices
    SHALL be expressed in the 0-based k / voxel-index order defined in `api.md`.
 3. The top-level `status` SHALL be consistent with the sub-objects: a
@@ -148,7 +150,27 @@ calls so that physics and AI results flow into the same report shape.
    unchanged in meaning.
 3. The mask returned at `mask_path` SHALL be served by the mask endpoint.
 
-### 8. Tooling and constraints
+### 8. Medical safety
+
+**User story:** As a user of a research demo, I want every response to be honest
+about what it is and to state only what the data shows, so that nothing here is
+mistaken for a clinical diagnosis.
+
+**Acceptance criteria:**
+
+1. The integrity `report` string SHALL be derived only from the fields present
+   in that scan's integrity payload (`seal`, `physics`, `ai`, `status`). It
+   SHALL NOT contain a diagnosis, a treatment recommendation, or any finding
+   absent from those fields.
+2. The integrity `report` SHALL carry the exact notice "Research demo. Not for
+   clinical use." so that any screen rendering the report shows it.
+3. The service SHALL NOT include patient name, patient ID, or date of birth in
+   any response. In Phase 2, these fields SHALL be stripped or ignored when
+   reading DICOM from Orthanc; fixtures SHALL contain no such fields.
+4. The service SHALL NOT claim clinical accuracy. Any model metric surfaced
+   SHALL be reported with the test set it came from.
+
+### 9. Tooling and constraints
 
 **Acceptance criteria:**
 

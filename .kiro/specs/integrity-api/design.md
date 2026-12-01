@@ -21,6 +21,8 @@ Under `backend/app/`:
 - `config.py` — env-driven settings (allowed origins, fixtures dir, source mode).
 - `schemas.py` — Pydantic models that mirror `api.md` exactly.
 - `routes.py` — the four endpoints; they call the source, never the backing store.
+- `report.py` — `build_report(data)`: the `report` string, from payload fields
+  only, ending with the medical-safety notice.
 - `sources/base.py` — `ScanSource` abstract base (the data-source interface).
 - `sources/fixture.py` — `FixtureSource`: reads `backend/fixtures/`.
 - `sources/live.py` — `LiveSource` (Phase 2): Orthanc + ledger + `ml.analyze`.
@@ -37,18 +39,14 @@ Tests under `backend/tests/`.
 
 ## Response models (schemas.py)
 
-Pydantic v2 models matching `api.md` field-for-field. Literal types enforce the
-enums. Extra fields are forbidden so responses can't drift from the contract.
-
-- `ScanListItem`: `id: str`, `name: str`, `status: Status`, `slices: int`.
-- `Seal`: `checked_slices: int`, `tampered_slices: list[int]`.
-- `Physics`: `slice_scores: list[float]`, `suspicious_slices: list[int]`.
-- `Box`: `i0,j0,k0,i1,j1,k1: int`.
-- `Ai`: `status: Literal["ok","experimental","off"]`, `score: float`,
-  `box: Box | None`.
-- `Integrity`: `scan_id: str`, `status: Status`, `seal: Seal`,
-  `physics: Physics`, `ai: Ai`, `mask_url: str | None`, `report: str`.
-- `Status = Literal["signed_ok","signed_tampered","unsigned"]`.
+Pydantic v2 models that mirror the shapes in `.kiro/steering/api.md`
+field-for-field. `api.md` is the single source of truth for field names,
+nesting, and enum values; the models encode that contract in code (Literal types
+for the enums, `extra="forbid"` so responses can't drift). This design does not
+restate the field list — read it from `api.md`. The models are:
+`Status`, `ScanListItem`, `Seal`, `Physics`, `Box`, `Ai`, `Integrity`, plus the
+internal `IntegrityData` (the `Integrity` payload with a `has_mask: bool` in
+place of `mask_url`).
 
 `mask_url` is built by the route with `request.url_for` against the mask
 endpoint, so it is a real, callable URL rather than a stored string. The source
@@ -121,8 +119,10 @@ three seeded scans:
 
 `physics.slice_scores` has one float per slice (length == `slices`).
 `suspicious_slices` and `tampered_slices` and all box k-values are 0-based and
-within range. Scores and the box are plausible but synthetic; `report` is a
-short human-readable sentence consistent with the status.
+within range. Scores and the box are plausible but synthetic; `report` is built
+by `build_report` (see "Report generation") from the payload's own fields and
+ends with the medical-safety notice. Fixture records contain no patient name,
+patient ID, or date of birth.
 
 `generate.py` builds matching NRRD files: for each scan a volume sized to its
 slice count, int16 Hounsfield-like values, and (for the two with `has_mask`) a
@@ -133,6 +133,29 @@ endpoints serve; the script documents how they were made and lets us regenerate.
 The fixture status fields are internally consistent by construction:
 `signed_ok` has empty `tampered_slices`; `signed_tampered` has non-empty
 `tampered_slices` (41-44); `unsigned` has `checked_slices` 0.
+
+## Medical safety
+
+The `medical-safety` steering rules shape three things in this service:
+
+- **Report generation (`report.py`).** `build_report(data: IntegrityData) -> str`
+  composes the `report` string from only the fields in the payload: `status`,
+  `seal.tampered_slices`, `physics.suspicious_slices`, and `ai` (status, score,
+  box). It states what those fields say (e.g. "Seal broken on slices 41-44";
+  "AI (experimental) localized a suspicious region"), never a diagnosis,
+  treatment, or any finding not in the input. Both `FixtureSource` and
+  `LiveSource` produce their `report` through this one function, so the "only
+  from findings present" rule holds in both phases (requirement 8.1). The string
+  always ends with the exact notice `Research demo. Not for clinical use.`
+  (requirement 8.2).
+- **No PHI.** The response schemas carry no patient name, patient ID, or date of
+  birth, and `extra="forbid"` keeps them from leaking in. Fixtures contain no
+  such fields. In Phase 2, the Orthanc assembler reads only the geometry and
+  identifier tags it needs and ignores PHI tags (requirement 8.3).
+- **No accuracy claims.** The `report` text makes no clinical-accuracy claim.
+  Any model metric is out of scope for this contract; if one is ever surfaced it
+  is reported with its test set, per the rule (requirement 8.4). The
+  "Not for clinical use." notice in every report reinforces this.
 
 ## Configuration (config.py)
 
@@ -162,7 +185,9 @@ env (requirement 6.2).
 - `list_scans` / `get_integrity`: seal status from the provenance ledger
   (`signed_ok` / `signed_tampered` by whether any slice verifies as tampered;
   `unsigned` when no ledger coverage). Physics + AI from `ml.analyze(scan_dir)`,
-  whose `findings["physics"]` and `findings["ai"]` map straight onto the schema.
+  whose `findings["physics"]` and `findings["ai"]` map straight onto the schema;
+  `report` is produced by `build_report` from those findings, so it never adds a
+  diagnosis. PHI tags are not read into any field.
 - `get_volume_path`: assemble the volume from Orthanc instances, sort by
   ImagePositionPatient z, write NRRD via `nrrd.write_volume` (cached per scan).
 - `get_mask_path`: the `mask_path` returned by `ml.analyze`, re-expressed in the
@@ -189,3 +214,7 @@ Switching phases is a config change (`source_mode=live`) plus implementing
 - **404s:** unknown scan id on integrity/volume/mask; mask on a scan without one.
 - **CORS:** a request with the dev `Origin` gets the allow-origin header;
   with `FRONTEND_PROD_URL` set, the Vercel origin is allowed too.
+- **Medical safety:** every `report` ends with "Research demo. Not for clinical
+  use." and mentions only slices/regions present in its own payload (an index in
+  the report appears in `tampered_slices` or `suspicious_slices`); no response
+  body contains a patient-name / patient-ID / date-of-birth field.
