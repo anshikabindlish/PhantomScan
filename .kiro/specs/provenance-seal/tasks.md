@@ -1,20 +1,20 @@
 # Tasks — provenance-seal
 
-- [ ] 1. Set up `backend/provenance/` package and test scaffold
+- [x] 1. Set up `backend/provenance/` package and test scaffold
   - create the package, add pydicom, boto3, cryptography, pytest, Hypothesis to
     `backend/requirements.txt`
   - add `models.py` with `SealRecord` dataclass and the `Result` enum
     (OK / TAMPERED / UNSIGNED)
   - _Requirements: 3.1, 4.4, 6.1, 6.2_
 
-- [ ] 2. Implement digest computation (`digest.py`)
-  - [ ] 2.1 Implement length-prefixed framing and `compute_digest(...)`
+- [x] 2. Implement digest computation (`digest.py`)
+  - [x] 2.1 Implement length-prefixed framing and `compute_digest(...)`
     - fixed order: PixelData, study_uid, series_uid, sop_uid, instance_number
     - 8-byte big-endian length prefix per field; UTF-8 for text/number fields
     - _Requirements: 1.1, 1.2, 1.3_
-  - [ ] 2.2 Add field extraction with `MissingDicomField` on absent fields
+  - [x] 2.2 Add field extraction with `MissingDicomField` on absent fields
     - _Requirements: 1.4_
-  - [ ] 2.3 Unit + Hypothesis tests: determinism, framing injectivity, single-byte
+  - [x] 2.3 Unit + Hypothesis tests: determinism, framing injectivity, single-byte
     PixelData change alters digest, missing-field errors
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
