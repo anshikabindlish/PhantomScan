@@ -60,18 +60,18 @@
   - unit tests against the committed fixtures
   - _Requirements: 1.1, 1.3, 2.1, 2.6, 3.4, 4.3, 4.4_
 
-- [ ] 8. Implement the routes (`routes.py`)
+- [x] 8. Implement the routes (`routes.py`)
   - four endpoints calling the injected `ScanSource`; `mask_url` built with
     `request.url_for`; `FileResponse` with `application/x-nrrd`; `None` -> 404
   - _Requirements: 1.1, 2.1, 2.5, 2.6, 3.1, 3.2, 3.4, 4.1, 4.3, 4.4_
 
-- [ ] 9. App factory + CORS wiring (`main.py`)
+- [x] 9. App factory + CORS wiring (`main.py`)
   - build the app, register routes, inject the source selected by `source_mode`
     (fixture now), add `CORSMiddleware` with dev URL + Vercel URL from env (only
     when set), GET-only
   - _Requirements: 6.1, 6.2_
 
-- [ ] 10. Endpoint tests (pytest + TestClient)
+- [x] 10. Endpoint tests (pytest + TestClient)
   - `/scans` returns the three statuses; each `slices` matches the NRRD k count
   - integrity shape validates against `api.md`; status/sub-object consistency;
     `slice_scores` length and index ranges
