@@ -60,7 +60,7 @@
   - unit tests against a fake HTTP layer
   - _Requirements: 5.1_
 
-- [ ] 8. Implement the change poller (`poller.py`)
+- [x] 8. Implement the change poller (`poller.py`)
   - poll `/changes`, seal each NewInstance, persist last processed `Seq`,
     resume across restarts
   - tests: ordered processing, replayed change is a no-op, restart resumes from
