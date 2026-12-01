@@ -1,0 +1,167 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Scaffold `ml/physics.py` with loading, grids, lung mask, and the empty-scan path": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470412
+      },
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145476178
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796146018269
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796146165653
+      }
+    ],
+    "2. Compute the Residual and the three windowed features on the working grid": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470509
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796146167989
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796146399222
+      }
+    ],
+    "3. Convert features to a signed robust z-score and combine into the window-grid anomaly": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470544
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796146402469
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796146635148
+      }
+    ],
+    "4. Assemble the voxel-grid outputs and the result dict": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470583
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796146637988
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796146840359
+      }
+    ],
+    "5.1 Build the synthetic fixtures and run `run_physics`": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470601
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796146843508
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796147036340
+      }
+    ],
+    "5.2 Geometry test (Property 1)": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470620
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796147040232
+      }
+    ],
+    "5.3 Contract, ranges, and mask tests (Properties 2, 3, 4, 6)": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470641
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796147044395
+      }
+    ],
+    "5.4 Empty / no-lung test (Property 8)": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470658
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796147045785
+      }
+    ],
+    "5.5 Injected-patch detection test (behavioral)": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470690
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796147046796
+      }
+    ],
+    "5.6 Lung confinement test (Property 5)": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470708
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796147048156
+      }
+    ],
+    "5.7 Document the manual real-data check (non-automated)": [
+      {
+        "executionId": "fb504375-14b3-434e-b7bc-0659be098086",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796145470725
+      },
+      {
+        "executionId": "72040e90-dda8-4b3a-a71c-fad8c78068f1",
+        "chatSessionId": "sess_29817bc1-1817-4d02-80b3-17d3ee5377ca",
+        "timestamp": 1796147048681
+      }
+    ]
+  }
+}
