@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Seal property tests on save",
+      "trigger": "PostFileSave",
+      "description": "When any file in backend/provenance/ is saved, run the seal property tests and explain any failure in one paragraph without editing files.",
+      "matcher": "^backend/provenance/",
+      "action": {
+        "type": "agent",
+        "prompt": "A file in backend/provenance/ was just saved. From the repository root, run: .venv/bin/python -m pytest backend/tests/test_seal_properties.py -q\n\nIf all tests pass, say so in one short line and do nothing else. If any test fails, explain the failure in a single paragraph: which test failed and the likely cause based on the pytest output. Do NOT edit, create, or delete any files, and do not attempt a fix — only report the failure."
+      }
+    }
+  ]
+}
