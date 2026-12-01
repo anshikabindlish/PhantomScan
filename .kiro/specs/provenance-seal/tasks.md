@@ -67,7 +67,7 @@
     stored sequence
   - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-- [ ] 9. Wire configuration
+- [x] 9. Wire configuration
   - env-driven Orthanc URL/creds, KMS key id, AWS region, ledger path, poll
     interval; secrets from env, not code
   - _Requirements: 2.2, 6.1_
