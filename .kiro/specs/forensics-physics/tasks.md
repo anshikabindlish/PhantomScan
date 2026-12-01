@@ -2,7 +2,7 @@
 
 ## Overview
 
-Build `ml/physics.py`, a CPU-only physics tamper detector, in a single incremental pass that ends with a working `run_physics`, then verify it with a pytest suite on synthetic DICOM. The work is kept to five tasks for the hackathon deadline: the module is built grid-by-grid (scaffold → residual/features → scoring → assembly) so each task runs end-to-end on the working grid before the next refines it, and the final task wires the synthetic test suite over the finished contract. Helpers (`_lung_mask_full`, `_window_features`, `_robust_z`, `_upsample`, `_to_image`) are introduced in the task that first needs them, per the design's Components and Interfaces table.
+Build `ml/physics.py`, a CPU-only physics tamper detector, in a single incremental pass that ends with a working `run_physics`, then verify it with a pytest suite on synthetic DICOM. The core module is built grid-by-grid (scaffold → residual/features → scoring → assembly) so each task runs end-to-end on the working grid before the next refines it, task 5 wires the synthetic test suite over the finished contract, and task 6 corrects the scoring against real CT-GAN scans. Helpers (`_lung_mask_full`, `_window_features`, `_robust_z`, `_upsample`, `_to_image`, and for task 6 `_fill_and_dilate`, `_window_tissue_fraction`, `_robust_z_stratified`) are introduced in the task that first needs them, per the design's Components and Interfaces table.
 
 ## Tasks
 
@@ -47,11 +47,22 @@ Build `ml/physics.py`, a CPU-only physics tamper detector, in a single increment
   - [x] 5.7 Document the manual real-data check (non-automated)
     - In a module docstring or skipped test, document running `run_physics("data/ctgan/scans/exp1/4142")` and confirming the injected nodule at `i=381, j=229, k=150` lands on/near a suspicious slice with elevated local anomaly; not run in CI (_Requirements: 5.5_).
 
+- [x] 6. Correct the scoring against real CT-GAN scans (forensics-physics real-data fix)
+  - Real-data check on 6 CT-GAN scans (done with Claude Code): injected nodules scored near the lung median because (1) the lung mask excluded solid tissue inside the lungs, so nodules were zeroed, and (2) nodule (tissue) windows were z-scored against air windows. This task fixes both and makes the mask cutoff relative. Measured result: edits rank at the 80-99.7th percentile of lung windows (exp1/4142: 97.8%, exp1/1356: 99.7%); real nodules 79-91% (_Requirements: 6.1, 6.2, 6.3_).
+  - [x] 6.1 Include solid tissue inside the lungs in the mask
+    - After `make_patches.lung_mask` in `_lung_mask_full`, add `_fill_and_dilate`: fill holes per axial slice with `scipy.ndimage.binary_fill_holes` (2D, so interior solid tissue / nodules stop being holes without sealing the airway across slices) and dilate the filled mask by 2 voxels, so nodules inside the lungs and edits at the lung boundary are scored (_Requirements: 6.1_).
+  - [x] 6.2 Stratify the robust z-score into air- and tissue-dominant lung windows
+    - Add `_window_tissue_fraction(work)`: per-window fraction of voxels with `HU > -400` on the same stride-8 lattice as the features. Split lung windows into air-dominant (fraction `< 0.2`) and tissue-dominant (`>= 0.2`), compute the median/MAD z-score separately within each stratum (`_robust_z_stratified`), and give every window the z-score from its own stratum; combine as before into the weighted logistic. Add one test pinning the two-stratum behaviour (_Requirements: 6.2_).
+  - [x] 6.3 Make the mask cutoff relative with the threshold as a floor
+    - Build the mask as `anom_vox >= max(threshold, 99th percentile of anomaly inside the lungs)` (fall back to `threshold` when no in-lung voxels), keeping `threshold` as the floor; change the `run_physics` default `threshold` to `0.5`. Keep existing tests passing (none hard-code the old `0.8`); run `.venv/bin/python -m pytest ml/tests -q` (_Requirements: 6.3_).
+  - [x] 6.4 Keep only the 3 strongest mask components
+    - Real-scan check (Claude Code) shows the relative mask is too broad (100-170 suspicious slices per scan). Add `_keep_top_components(mask, anom_vox, top=TOP_COMPONENTS=3)`: after `_drop_small_components` (every surviving component already >= 50 voxels), rank components by peak `anom_vox` and keep only the 3 highest, zeroing the rest; `suspicious_slices` then becomes the slices those 3 components touch. Add a test asserting the mask has at most 3 connected components (_Requirements: 6.4_).
+
 ## Notes
 
-- Sub-tasks marked with `*` are optional (all test sub-tasks under task 5); core implementation tasks 1-4 and 5.1 are never optional.
+- Sub-tasks marked with `*` are optional (all test sub-tasks under task 5); core implementation tasks 1-4, 5.1 and all of task 6 are never optional.
 - Task 5.7 is a documented manual check only, deliberately not automated against real patient data.
-- Tasks are ordered so the module runs end-to-end after task 4; tests in task 5 target the finished contract and the design's Correctness Properties.
+- Tasks are ordered so the module runs end-to-end after task 4; tests in task 5 target the finished contract and the design's Correctness Properties; task 6 is the real-data scoring fix layered on top of the finished module and its tests.
 - Each task references the granular requirements and design sections it implements.
 
 ## Task Dependency Graph
@@ -64,7 +75,11 @@ Build `ml/physics.py`, a CPU-only physics tamper detector, in a single increment
     { "id": 2, "tasks": ["3"] },
     { "id": 3, "tasks": ["4"] },
     { "id": 4, "tasks": ["5.1"] },
-    { "id": 5, "tasks": ["5.2", "5.3", "5.4", "5.5", "5.6", "5.7"] }
+    { "id": 5, "tasks": ["5.2", "5.3", "5.4", "5.5", "5.6", "5.7"] },
+    { "id": 6, "tasks": ["6.1"] },
+    { "id": 7, "tasks": ["6.2"] },
+    { "id": 8, "tasks": ["6.3"] },
+    { "id": 9, "tasks": ["6.4"] }
   ]
 }
 ```

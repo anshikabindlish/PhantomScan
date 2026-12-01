@@ -29,6 +29,12 @@ STRIDE = 8           # stride-8 lattice for window placement
 MIN_COMPONENT = 50   # drop mask components smaller than this many voxels
 W_AC, W_SD, W_MJ = 0.5, 0.3, 0.2  # feature weights (sum to 1.0)
 
+DILATE_VOXELS = 2    # dilate the filled lung mask by this many voxels (Req 6.1)
+TISSUE_HU = -400     # HU above which a working-grid voxel counts as "tissue" (Req 6.2)
+TISSUE_FRACTION = 0.2  # window tissue fraction splitting air- from tissue-dominant (Req 6.2)
+LUNG_PERCENTILE = 99.0  # relative-mask percentile of in-lung anomaly (Req 6.3)
+TOP_COMPONENTS = 3   # keep only this many mask components, by peak anomaly (Req 6.4)
+
 
 # --- geometry / resampling helpers -----------------------------------------
 
@@ -79,6 +85,25 @@ def _upsample(small: np.ndarray, out_shape, order: int) -> np.ndarray:
 
 # --- lung mask -------------------------------------------------------------
 
+def _fill_and_dilate(mask: np.ndarray, dilate: int = DILATE_VOXELS) -> np.ndarray:
+    """Fill per-slice holes in ``mask`` then dilate by ``dilate`` voxels (Req 6.1).
+
+    ``make_patches.lung_mask`` carves air-inside-body and keeps the two largest
+    air components, so solid tissue *inside* the lungs (a nodule, a vessel) is
+    excluded from the mask. Injected nodules therefore land outside the mask and
+    get zeroed before scoring. Filling the holes on each axial slice
+    (``scipy.ndimage.binary_fill_holes``) pulls that interior solid tissue back
+    into the lung region, and a small binary dilation reaches edits that sit
+    just at the lung boundary. Returns a boolean mask of the same shape.
+    """
+    filled = np.empty_like(mask, dtype=bool)
+    for k in range(mask.shape[0]):
+        filled[k] = ndimage.binary_fill_holes(mask[k])
+    if dilate > 0:
+        filled = ndimage.binary_dilation(filled, iterations=dilate)
+    return filled
+
+
 def _lung_mask_full(vol: np.ndarray):
     """Lung masks on the working grid and the voxel grid.
 
@@ -88,9 +113,15 @@ def _lung_mask_full(vol: np.ndarray):
     (``vol[:, ::2, ::2]``); that working-grid mask is then nearest-neighbour
     upsampled to the full voxel grid for the returned ``lungs`` image (Req 2.10).
 
+    After the reused logic, each axial slice has its holes filled and the mask
+    is dilated by ``DILATE_VOXELS`` so solid tissue inside the lungs (injected
+    nodules) and edits at the lung boundary fall inside the mask and get scored
+    (Req 6.1).
+
     Returns ``(lungs_vox, lungs_work)``.
     """
     lungs_work = make_patches.lung_mask(vol, step=2)        # (K, J//2, I//2) bool
+    lungs_work = _fill_and_dilate(lungs_work)               # fill + dilate (Req 6.1)
     lungs_vox = _upsample(lungs_work, vol.shape, order=0) > 0  # NN -> (K, J, I)
     return lungs_vox, lungs_work
 
@@ -191,29 +222,78 @@ def _lung_windows(lungs_work: np.ndarray) -> np.ndarray:
     return lungs_work[np.ix_(ck, cj, ci)]
 
 
-def _robust_z(feat: np.ndarray, lung_win: np.ndarray) -> np.ndarray:
-    """Robust z-score of ``feat`` using the lung-window median and MAD (Req 2.3).
+def _window_tissue_fraction(work: np.ndarray) -> np.ndarray:
+    """Per-window fraction of tissue voxels on the window grid (Req 6.2).
 
-    The baseline (median and MAD) is taken over only the windows whose centre
-    lies inside the lungs, so it reflects lung noise rather than air or body
-    wall. ``z = (feat - med) / (1.4826*MAD + eps)`` with ``eps = EPS``. If the
-    MAD is 0 (degenerate, e.g. a flat phantom) the scale is ``EPS``, so every
-    ``z`` collapses toward 0 and that feature neutralizes instead of exploding.
+    For every 16^3 window on the stride-8 lattice (the same lattice
+    ``_window_features`` uses), the fraction of working-grid voxels with
+    ``HU > TISSUE_HU`` (-400). Air-dominated windows (lung parenchyma, air)
+    score low; windows holding solid tissue such as an injected nodule score
+    high. Returns a ``(Wk, Wj, Wi)`` float32 map in ``[0, 1]``.
+    """
+    w = np.asarray(work, dtype=np.float32)
+    pad = [(0, max(0, WINDOW - s)) for s in w.shape]
+    if any(hi for _, hi in pad):
+        w = np.pad(w, pad, mode="edge")
 
-    Falls back to all windows if no window centre lands inside the lungs, so the
-    statistics are always defined.
+    Wk, Wj, Wi = (max(1, (L - WINDOW) // STRIDE + 1) for L in w.shape)
+    tissue = (w > TISSUE_HU).astype(np.float32)
+    view = np.lib.stride_tricks.sliding_window_view(tissue, (WINDOW, WINDOW, WINDOW))
+    view = view[::STRIDE, ::STRIDE, ::STRIDE][:Wk, :Wj, :Wi]
+    return view.mean(axis=(3, 4, 5)).astype(np.float32)
+
+
+def _robust_z(feat: np.ndarray, baseline_win: np.ndarray) -> np.ndarray:
+    """Robust z-score of ``feat`` using a baseline window set's median and MAD (Req 2.3).
+
+    The baseline (median and MAD) is taken over only the windows in
+    ``baseline_win``, so it reflects the noise of that stratum rather than air
+    or body wall. ``z = (feat - med) / (1.4826*MAD + eps)`` with ``eps = EPS``.
+    If the MAD is 0 (degenerate, e.g. a flat phantom) the scale is ``EPS``, so
+    every ``z`` collapses toward 0 and that feature neutralizes instead of
+    exploding.
+
+    Falls back to all windows if the baseline set is empty, so the statistics
+    are always defined.
     """
     feat = np.asarray(feat, dtype=np.float32)
-    sel = feat[lung_win] if lung_win.any() else feat.ravel()
+    sel = feat[baseline_win] if baseline_win.any() else feat.ravel()
     med = np.median(sel)
     mad = np.median(np.abs(sel - med))
     return ((feat - med) / (1.4826 * mad + EPS)).astype(np.float32)
 
 
-def _combine_anomaly(f_ac, f_sd, f_mj, lung_win) -> np.ndarray:
-    """Window-grid anomaly in 0..1 from the three residual features (Req 2.3, 2.4).
+def _robust_z_stratified(feat: np.ndarray, lung_win: np.ndarray, tissue_win: np.ndarray) -> np.ndarray:
+    """Robust z-score computed separately for two strata of lung windows (Req 6.2).
 
-    Each feature is converted to a robust z-score over the lung windows, then
+    Lung windows are split into an air-dominant stratum (tissue fraction
+    ``< TISSUE_FRACTION``) and a tissue-dominant stratum (``>= TISSUE_FRACTION``).
+    Each window is z-scored against the median/MAD of its own stratum, so a
+    tissue-rich nodule window is compared against other tissue windows rather
+    than against air parenchyma (which otherwise makes a nodule look normal).
+    Windows outside the lungs are z-scored against whichever stratum they belong
+    to as well, so the full map is defined; only in-lung windows drive each
+    baseline. The two strata are combined back into one map by taking each
+    window's z-score from its own stratum.
+
+    Returns a ``(Wk, Wj, Wi)`` float32 map.
+    """
+    lung = np.asarray(lung_win, dtype=bool)
+    air_base = lung & ~tissue_win          # air-dominant lung windows
+    tissue_base = lung & tissue_win        # tissue-dominant lung windows
+
+    z_air = _robust_z(feat, air_base)
+    z_tissue = _robust_z(feat, tissue_base)
+
+    # Each window takes the z-score computed against its own stratum's baseline.
+    return np.where(tissue_win, z_tissue, z_air).astype(np.float32)
+
+
+def _combine_anomaly(f_ac, f_sd, f_mj, lung_win, tissue_win) -> np.ndarray:
+    """Window-grid anomaly in 0..1 from the three residual features (Req 2.3, 2.4, 6.2).
+
+    Each feature is converted to a robust z-score computed separately for the
+    air-dominant and tissue-dominant strata of lung windows (Req 6.2), then
     signed so a suspicious value is positive: autocorrelation and slice-diff are
     suspicious when *low* (``-z``), the max slice jump is suspicious when *high*
     (``+z``). The signed z-scores are combined as a fixed weighted mean and
@@ -224,9 +304,9 @@ def _combine_anomaly(f_ac, f_sd, f_mj, lung_win) -> np.ndarray:
 
     Returns a ``(Wk, Wj, Wi)`` float32 map with every value in ``[0, 1]``.
     """
-    z_ac = -_robust_z(f_ac, lung_win)      # low autocorrelation => suspicious
-    z_sd = -_robust_z(f_sd, lung_win)      # low slice-diff      => suspicious
-    z_mj = +_robust_z(f_mj, lung_win)      # high max jump       => suspicious
+    z_ac = -_robust_z_stratified(f_ac, lung_win, tissue_win)  # low ac => suspicious
+    z_sd = -_robust_z_stratified(f_sd, lung_win, tissue_win)  # low slice-diff => suspicious
+    z_mj = +_robust_z_stratified(f_mj, lung_win, tissue_win)  # high max jump => suspicious
 
     s = W_AC * z_ac + W_SD * z_sd + W_MJ * z_mj
     anom_win = 1.0 / (1.0 + np.exp(-s))
@@ -235,7 +315,7 @@ def _combine_anomaly(f_ac, f_sd, f_mj, lung_win) -> np.ndarray:
 
 # --- public API ------------------------------------------------------------
 
-def run_physics(scan_dir: str, threshold: float = 0.8) -> dict:
+def run_physics(scan_dir: str, threshold: float = 0.5) -> dict:
     """Score how likely each axial slice of a CT series has been tampered with.
 
     Loads the series at ``scan_dir``, locates the lungs, and (in later stages)
@@ -295,11 +375,17 @@ def _run_physics_body(image: sitk.Image, vol: np.ndarray, threshold: float) -> d
     # the same stride-8 lattice the features use so it indexes them 1:1.
     lung_win = _lung_windows(lungs_work)
 
-    # Robust z-score each feature over the lung windows, sign so suspicious is
-    # positive, combine with fixed weights, and map to 0..1 with a logistic
-    # (Req 2.3, 2.4). anom_win lives on the window grid; task 4 upsamples it to
-    # the voxel grid, zeros it outside the lungs, and assembles the result dict.
-    anom_win = _combine_anomaly(f_ac, f_sd, f_mj, lung_win)
+    # Per-window tissue fraction on the same lattice: windows holding solid
+    # tissue (an injected nodule) are z-scored against other tissue windows
+    # rather than against air parenchyma (Req 6.2).
+    tissue_win = _window_tissue_fraction(work) >= TISSUE_FRACTION
+
+    # Robust z-score each feature separately for the air- and tissue-dominant
+    # lung-window strata, sign so suspicious is positive, combine with fixed
+    # weights, and map to 0..1 with a logistic (Req 2.3, 2.4, 6.2). anom_win
+    # lives on the window grid; it is upsampled to the voxel grid, zeroed
+    # outside the lungs, and assembled into the result dict below.
+    anom_win = _combine_anomaly(f_ac, f_sd, f_mj, lung_win, tissue_win)
 
     # Upsample the window-grid anomaly back to the voxel grid in two steps
     # (Req 2.4): window grid -> working grid (order=1, smooth blend across the
@@ -321,10 +407,22 @@ def _run_physics_body(image: sitk.Image, vol: np.ndarray, threshold: float) -> d
     # (Req 1.3, 2.6). Non-lung / all-zero slices give 0.0.
     slice_scores = [float(anom_vox[k].max()) for k in range(vol.shape[0])]
 
-    # Raw mask: in-lung voxels at or above the threshold (Req 2.7). Then drop
-    # every connected component smaller than MIN_COMPONENT voxels (Req 2.8).
-    mask_raw = ((anom_vox >= threshold) & lungs_vox).astype(np.uint8)
+    # Relative mask cutoff (Req 6.3): flag only voxels at or above the larger of
+    # the threshold floor and the 99th percentile of anomaly *inside the lungs*.
+    # Scoring every lung window pushes the lung background up, so a fixed floor
+    # alone over-flags; the percentile adapts the cutoff to each scan's lung
+    # distribution while `threshold` stays a hard floor.
+    in_lung = anom_vox[lungs_vox]
+    pct = float(np.percentile(in_lung, LUNG_PERCENTILE)) if in_lung.size else threshold
+    cutoff = max(threshold, pct)
+
+    # Raw mask: in-lung voxels at or above the cutoff (Req 2.7, 6.3). Then drop
+    # every connected component smaller than MIN_COMPONENT voxels (Req 2.8), and
+    # keep only the TOP_COMPONENTS components with the highest peak anomaly so
+    # the mask stays narrow on real scans (Req 6.4).
+    mask_raw = ((anom_vox >= cutoff) & lungs_vox).astype(np.uint8)
     mask_clean = _drop_small_components(mask_raw)
+    mask_clean = _keep_top_components(mask_clean, anom_vox)
 
     # Mask_Image (uint8, 1 = suspicious) and Lungs_Image (uint8, 1 = lung),
     # both at volume geometry (Req 1.6, 1.7, 1.8).
@@ -362,6 +460,29 @@ def _drop_small_components(mask: np.ndarray) -> np.ndarray:
         return np.zeros_like(mask, dtype=np.uint8)
     cleaned = np.isin(lab, list(keep)).astype(np.uint8)
     return cleaned
+
+
+def _keep_top_components(mask: np.ndarray, anom_vox: np.ndarray, top: int = TOP_COMPONENTS) -> np.ndarray:
+    """Keep only the ``top`` mask components with the highest peak anomaly (Req 6.4).
+
+    On real scans the relative-cutoff mask is too broad (100-170 suspicious
+    slices per scan), because the 99th-percentile cutoff still admits many
+    small, mildly-elevated lung regions. The strongest edits are the few
+    components whose anomaly actually *peaks* highest, so we rank the surviving
+    components (each already >= ``MIN_COMPONENT`` voxels from
+    ``_drop_small_components``) by their maximum ``anom_vox`` value and keep at
+    most ``top`` of them. Returns a uint8 array of the same shape; if there are
+    ``top`` or fewer components the mask is returned unchanged.
+    """
+    if mask.sum() == 0:
+        return mask.astype(np.uint8)
+    lab, n = ndimage.label(mask)
+    if n <= top:
+        return (lab > 0).astype(np.uint8)
+    # Peak anomaly per component (label 0 is background, dropped by [1:]).
+    peaks = ndimage.maximum(anom_vox, lab, index=np.arange(1, n + 1))
+    keep = np.argsort(peaks)[::-1][:top] + 1  # label ids of the top-peak components
+    return np.isin(lab, keep).astype(np.uint8)
 
 
 def _empty_result(image: sitk.Image, vol: np.ndarray, lungs_vox: np.ndarray) -> dict:

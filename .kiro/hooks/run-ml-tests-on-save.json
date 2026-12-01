@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run ML tests on save",
+      "description": "When a Python file under ml/ is saved, run the ml test suite (fail-fast) and summarise any failure in two sentences. Does not edit files.",
+      "trigger": "FileSave",
+      "matcher": "^ml/.*\\.py$",
+      "action": {
+        "type": "agent",
+        "prompt": "A Python file under ml/ was just saved. Run `.venv/bin/python -m pytest ml/tests -q -x` from the workspace root. If every test passes, reply with one short line saying the suite passed. If a test fails, summarise the failure in exactly two sentences: the first names the failing test and the assertion or error, the second states the most likely cause. Do not edit, create, or delete any files; only run the tests and report."
+      }
+    }
+  ]
+}

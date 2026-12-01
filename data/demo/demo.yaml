@@ -1,0 +1,21 @@
+# PhantomScan demo scans.
+# Research demo. Not for clinical use. No real patient data.
+#
+# Each entry: a demo scan with its id, DICOM series path, and a note describing
+# the known (ground-truth) edit, if any. `prepare_demo.py` runs the forensics
+# pipeline on each and checks whether the known edit falls inside the mask.
+scans:
+  - id: tampered_removed
+    path: data/ctgan/scans/exp1/1356
+    note: A real tumour was removed at i=103, j=269, k=119.
+    edit: {i: 103, j: 269, k: 119}
+
+  - id: tampered_injected
+    path: data/ctgan/scans/exp1/4142
+    note: A fake tumour was injected at i=381, j=229, k=150.
+    edit: {i: 381, j: 229, k: 150}
+
+  - id: clean
+    path: data/ctgan/scans/exp1/1779
+    note: Untouched, no tumour.
+    edit: null

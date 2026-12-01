@@ -21,7 +21,7 @@ The forensics-physics module (`ml/physics.py`) is a CPU-only, physics-based tamp
 - **Lungs_Image**: A SimpleITK uint8 image where 1 marks a lung voxel, derived from the Lung_Mask.
 - **Slice_Scores**: A list of floats in the range 0.0 to 1.0, one per slice of the Volume, ordered by `k`.
 - **Suspicious_Slices**: A list of 0-based slice indices `k` drawn from Slice_Scores, sorted ascending.
-- **Threshold**: The `threshold` argument to `run_physics`, a float defaulting to 0.8, above which a voxel is marked suspicious.
+- **Threshold**: The `threshold` argument to `run_physics`, a float defaulting to 0.5, used as the floor of the suspicious-voxel cutoff (see Requirement 6).
 
 ## Requirements
 
@@ -79,6 +79,19 @@ The forensics-physics module (`ml/physics.py`) is a CPU-only, physics-based tamp
 3. IF a Loadable_Scan contains no detectable lungs, THEN THE Physics_Module SHALL return `suspicious_slices` as an empty list.
 4. IF a Loadable_Scan contains no detectable lungs, THEN THE Physics_Module SHALL return an all-zero Anomaly_Image and an all-zero Mask_Image, each with size, spacing, origin, and direction equal to the Volume.
 5. IF a Loadable_Scan contains no detectable lungs, THEN THE Physics_Module SHALL return the Lungs_Image as computed by the lung-detection logic.
+
+### Requirement 6: Scoring injected nodules against a real-data baseline
+
+**User Story:** As a forensics researcher validating on CT-GAN scans, I want injected nodules to score well above the lung background instead of near its median, so that real generative edits are flagged and the mask reflects the few most suspicious voxels per scan.
+
+On CT-GAN scans an injected nodule scored near the lung median for two reasons: the lung mask excluded the solid tissue inside the lungs (nodules were zeroed), and tissue-containing windows were z-scored against air-dominated windows (a nodule looked normal against air). This requirement corrects both and makes the mask cutoff relative to each scan's lung distribution.
+
+#### Acceptance Criteria
+
+1. THE Physics_Module SHALL, after computing the Lung_Mask, fill the holes of each axial slice of the mask with `scipy.ndimage.binary_fill_holes` and dilate the filled mask by 2 voxels, so that solid tissue inside the lungs is included in the Lung_Mask and scored.
+2. THE Physics_Module SHALL classify each lung Feature_Window as tissue-dominant WHERE the fraction of its voxels with HU greater than -400 is at least 0.2, and as air-dominant otherwise, and SHALL compute the robust z-score of each feature separately within each stratum, combining the two strata so that every window takes the z-score computed against its own stratum's baseline.
+3. THE Physics_Module SHALL mark a voxel in the Mask_Image as 1 WHERE the voxel lies inside the Lung_Mask AND the Anomaly_Image value at the voxel is greater than or equal to the maximum of the Threshold and the 99th percentile of the Anomaly_Image values inside the Lung_Mask, with the Threshold acting as the floor of this cutoff.
+4. THE Physics_Module SHALL, after dropping components smaller than 50 voxels, retain in the Mask_Image at most the 3 connected components with the highest peak Anomaly_Image value, zeroing every other component, and SHALL set `suspicious_slices` to the slice indices those retained components touch.
 
 ### Requirement 5: Testing
 

@@ -189,6 +189,20 @@ def test_mask_has_no_small_components(phantom_result):
     assert sizes.min() >= 50
 
 
+def test_mask_has_at_most_three_components(phantom_result):
+    """The mask keeps at most the 3 strongest connected components (Req 6.4).
+
+    On real scans the relative cutoff flagged 100-170 slices; keeping only the
+    3 components with the highest peak anomaly narrows the mask. This asserts
+    the resulting mask never holds more than 3 connected components.
+    """
+    from scipy import ndimage
+
+    mask = sitk.GetArrayFromImage(phantom_result["mask"])
+    _, n = ndimage.label(mask)
+    assert n <= 3
+
+
 # ---------------------------------------------------------------------------
 # 5.4  Empty / no-lung test (Property 8)
 # ---------------------------------------------------------------------------
@@ -336,6 +350,55 @@ def test_injected_patch_raises_local_anomaly(injected_patch_case):
     assert patch_mean > clean_mean, (
         f"patch anomaly {patch_mean:.3f} did not exceed clean {clean_mean:.3f}"
     )
+
+
+# ---------------------------------------------------------------------------
+# 6.2  Stratified robust z-score test
+# ---------------------------------------------------------------------------
+
+def test_stratified_z_scores_each_window_against_its_own_stratum():
+    """Each window is z-scored against its own air/tissue stratum, not the pooled set (Req 6.2).
+
+    A tiny tissue-dominant stratum sits at a much higher feature level than the
+    air-dominant majority (as an injected solid nodule does against air lung
+    parenchyma). Pooling both strata would make the few tissue windows look like
+    extreme outliers; the stratified z-score instead compares each tissue window
+    against the other tissue windows, so its magnitude stays modest. The air
+    windows are unaffected. This pins the two-stratum behaviour the real-data
+    fix depends on.
+    """
+    from ml.physics import _robust_z, _robust_z_stratified
+
+    # Window grid with mostly air-dominant windows around feature value ~0 and a
+    # small tissue-dominant cluster around a much larger value ~10.
+    feat = np.zeros((2, 4, 4), dtype=np.float32)
+    tissue_win = np.zeros((2, 4, 4), dtype=bool)
+    lung_win = np.ones((2, 4, 4), dtype=bool)
+
+    rng = np.random.default_rng(0)
+    feat[:] = rng.normal(0.0, 1.0, feat.shape).astype(np.float32)
+    # Four tissue-dominant windows centred far above the air baseline.
+    tissue_cells = [(0, 0, 0), (0, 0, 1), (1, 3, 3), (1, 3, 2)]
+    for cell in tissue_cells:
+        tissue_win[cell] = True
+        feat[cell] += 10.0
+
+    air = lung_win & ~tissue_win
+
+    z_strat = _robust_z_stratified(feat, lung_win, tissue_win)
+    z_pooled = _robust_z(feat, lung_win)
+    z_air_only = _robust_z(feat, air)  # air stratum baseline alone
+
+    # Air windows take the air-stratum baseline exactly, independent of the
+    # tissue cluster, so the stratified result matches the air-only z-score.
+    assert np.allclose(z_strat[air], z_air_only[air], atol=1e-5)
+
+    # The tissue windows, compared against their own (tight) stratum, carry a
+    # far smaller z-magnitude than when pooled against the air majority, where
+    # they read as extreme outliers.
+    strat_tissue = np.abs(z_strat[tissue_win]).mean()
+    pooled_tissue = np.abs(z_pooled[tissue_win]).mean()
+    assert strat_tissue < pooled_tissue
 
 
 # ---------------------------------------------------------------------------

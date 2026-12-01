@@ -2,7 +2,7 @@
 
 ## Overview
 
-`ml/physics.py` is a CPU-only, physics-based CT tamper detector. It loads a DICOM series through the existing `load_series`, finds the lungs by reusing the logic in `make_patches.lung_mask`, measures three residual-noise features in local 3D windows, converts them to a robust per-voxel suspicion score, and returns per-slice scores plus geometry-aligned SimpleITK images (`anomaly`, `mask`, `lungs`). The single public entry point is `run_physics(scan_dir, threshold=0.8) -> dict`, consumed by the `physics` section of `GET /scans/{id}/integrity` and the mask NRRD download.
+`ml/physics.py` is a CPU-only, physics-based CT tamper detector. It loads a DICOM series through the existing `load_series`, finds the lungs by reusing the logic in `make_patches.lung_mask`, measures three residual-noise features in local 3D windows, converts them to a robust per-voxel suspicion score, and returns per-slice scores plus geometry-aligned SimpleITK images (`anomaly`, `mask`, `lungs`). The single public entry point is `run_physics(scan_dir, threshold=0.5) -> dict`, consumed by the `physics` section of `GET /scans/{id}/integrity` and the mask NRRD download.
 
 The detector never trains or loads a network. The signal it exploits: real CT reconstruction noise is spatially correlated in-plane and continuous across slices, while GAN-injected or GAN-removed tissue tends to be locally smoother (lower in-plane autocorrelation, smaller slice-to-slice residual differences) yet can introduce an abnormal single-slice jump at its boundary.
 
@@ -46,7 +46,7 @@ run_physics(scan_dir, threshold)
 
 ## Components and Interfaces
 
-### Public: `run_physics(scan_dir: str, threshold: float = 0.8) -> dict`
+### Public: `run_physics(scan_dir: str, threshold: float = 0.5) -> dict`
 
 Orchestrates the pipeline above and returns the dict contract (Req 1):
 
@@ -66,9 +66,13 @@ Wraps the body so that any loadable scan returns without raising (Req 4.1); the 
 
 | Helper | Signature | Responsibility |
 |---|---|---|
-| `_lung_mask_full` | `(vol) -> np.ndarray[bool]` | Lung mask on the full voxel grid, reusing `make_patches.lung_mask` logic |
+| `_lung_mask_full` | `(vol) -> np.ndarray[bool]` | Lung mask on the full voxel grid, reusing `make_patches.lung_mask` logic, with per-slice hole-fill + dilation (Req 6.1) |
+| `_fill_and_dilate` | `(mask, dilate) -> np.ndarray[bool]` | Per-axial-slice `binary_fill_holes` then dilation by `dilate` voxels (Req 6.1) |
 | `_window_features` | `(resid) -> tuple[np.ndarray, np.ndarray, np.ndarray]` | The three feature maps on the window grid |
-| `_robust_z` | `(feat, lung_win) -> np.ndarray` | Median/MAD z-score over lung windows only |
+| `_window_tissue_fraction` | `(work) -> np.ndarray` | Per-window fraction of voxels with `HU > -400`, for the air/tissue split (Req 6.2) |
+| `_robust_z` | `(feat, baseline_win) -> np.ndarray` | Median/MAD z-score over a given baseline window set |
+| `_robust_z_stratified` | `(feat, lung_win, tissue_win) -> np.ndarray` | Robust z-score computed separately per air/tissue stratum (Req 6.2) |
+| `_keep_top_components` | `(mask, anom_vox, top) -> np.ndarray` | Keep only the `top` mask components with the highest peak anomaly (Req 6.4) |
 | `_upsample` | `(small, out_shape) -> np.ndarray` | Nearest-neighbour / order-1 resize to a target grid |
 | `_to_image` | `(arr, ref_image, dtype) -> sitk.Image` | `GetImageFromArray` + `CopyInformation(ref_image)` |
 
@@ -90,6 +94,7 @@ Keeping these as small pure functions makes each one directly unit-testable and 
 ```python
 def _lung_mask_full(vol):
     lungs_work = lung_mask(vol, step=2)                 # (K, J//2, I//2) bool, reused logic
+    lungs_work = _fill_and_dilate(lungs_work)           # per-slice fill + dilate 2 (Req 6.1)
     lungs_vox  = _upsample(lungs_work, vol.shape, order=0) > 0   # NN to (K, J, I)
     return lungs_vox, lungs_work
 ```
@@ -170,17 +175,31 @@ anom_win = 1.0 / (1.0 + np.exp(-s))                # logistic sigmoid -> 0..1
 
 `eps = 1e-6`. If a feature's MAD is 0 (degenerate, e.g. a flat phantom), its `z` is 0 everywhere, which neutralizes that feature instead of exploding.
 
+### Real-data corrections (Req 6)
+
+Validation on 6 real CT-GAN scans (run with Claude Code, not in CI) showed injected nodules scoring near the lung median rather than standing out. Two causes, both fixed here, plus a change to how the mask cutoff is chosen:
+
+1. **The lung mask excluded solid tissue inside the lungs.** `make_patches.lung_mask` keeps only the two largest *air* components, so a nodule (solid tissue surrounded by air) is a hole in the mask and gets zeroed before scoring. `_lung_mask_full` now fills each axial slice's holes with `scipy.ndimage.binary_fill_holes` and dilates the result by `DILATE_VOXELS = 2`, so interior solid tissue and edits at the lung boundary fall inside the mask (Req 6.1). The fill is per-slice (2D) because a nodule is a hole within a slice; a 3D fill would also seal the trachea/airway openings across slices.
+
+2. **Tissue windows were z-scored against air windows.** The lung is mostly air parenchyma, so a single pooled median/MAD is an air baseline; a tissue-rich nodule window looks ordinary against it. `_robust_z_stratified` splits lung windows into air-dominant (fraction of voxels with `HU > TISSUE_HU = -400` below `TISSUE_FRACTION = 0.2`) and tissue-dominant (at or above 0.2), computes the median/MAD within each stratum, and gives every window the z-score from its own stratum (Req 6.2). A nodule window is then compared against other tissue windows, where its smoothness stands out. The per-window tissue fraction is measured from the working-grid HU (`work`) on the same stride-8 lattice as the features, via a sliding-window view.
+
+3. **Relative mask cutoff.** Scoring every lung window (now that nodules are in the mask) raises the lung background, so a fixed 0.8 floor over- or under-flags depending on the scan. The cutoff is now `max(threshold, 99th percentile of anomaly inside the lungs)`: the percentile adapts to each scan's lung distribution while `threshold` stays a hard floor (Req 6.3). Its default drops to **0.5**.
+
+Measured effect on the 6 real scans with these changes: edits rank at the 80–99.7th percentile of lung windows (e.g. `exp1/4142`: 97.8%, `exp1/1356`: 99.7%); real (non-injected) nodules land at 79–91%.
+
 ### Assembly
 
 On the voxel grid, with `anom_vox` upsampled and `anom_vox[~lungs_vox] = 0` (Req 2.5):
 
 - **anomaly**: `_to_image(anom_vox.astype(float32), image, sitk.sitkFloat32)` (Req 1.5).
 - **slice_scores**: `slice_scores[k] = float(anom_vox[k].max())`; all-zero slices (including non-lung slices) give 0.0 (Req 2.6).
-- **mask raw**: `(anom_vox >= threshold) & lungs_vox` as uint8 (Req 2.7).
-- **component filter**: `lab, n = scipy.ndimage.label(mask_raw)`; `sizes = ndimage.sum(mask_raw, lab, range(1, n+1))`; drop every label with size < 50 voxels (Req 2.8). Result is the final uint8 mask.
+- **cutoff**: `cutoff = max(threshold, percentile(anom_vox[lungs_vox], 99))` — the relative mask cutoff (Req 6.3); falls back to `threshold` when no in-lung voxels exist.
+- **mask raw**: `(anom_vox >= cutoff) & lungs_vox` as uint8 (Req 2.7, 6.3).
+- **component filter**: `lab, n = scipy.ndimage.label(mask_raw)`; `sizes = ndimage.sum(mask_raw, lab, range(1, n+1))`; drop every label with size < 50 voxels (Req 2.8).
+- **top-components filter** (Req 6.4): of the surviving components, rank by peak anomaly (`ndimage.maximum(anom_vox, lab, index=...)`) and keep only the `TOP_COMPONENTS = 3` highest, zeroing the rest. Real scans with the relative cutoff alone still flag 100–170 slices; the strongest edits are the few components whose anomaly peaks highest, so keeping the top 3 narrows the mask to those. Result is the final uint8 mask.
 - **mask**: `_to_image(mask_clean, image, sitk.sitkUInt8)` (Req 1.6).
 - **lungs**: `_to_image(lungs_vox.astype(uint8), image, sitk.sitkUInt8)` (Req 1.7).
-- **suspicious_slices**: `sorted(k for k in range(K) if mask_clean[k].any())` (Req 2.9).
+- **suspicious_slices**: `sorted(k for k in range(K) if mask_clean[k].any())` — the slices the retained (top-3) components touch (Req 2.9, 6.4).
 
 `CopyInformation(image)` on all three images guarantees size, spacing, origin, direction equal the volume (Req 1.8).
 

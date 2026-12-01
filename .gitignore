@@ -1,5 +1,7 @@
 # Data (gitignored)
-/data/
+/data/*
+!/data/demo/
+/data/demo/out/
 
 # ---- Python ----
 __pycache__/

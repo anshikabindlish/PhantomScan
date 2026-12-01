@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Prepare demo",
+      "description": "Manually triggered: build the demo artifacts and report, per demo scan, the suspicious slices and the AI status.",
+      "trigger": "Manual",
+      "action": {
+        "type": "agent",
+        "prompt": "Run `.venv/bin/python scripts/prepare_demo.py` from the workspace root. When it finishes, report for each demo scan in the output: the scan id, its suspicious slices, and its AI status. Present one line per scan. Do not edit any source files; only run the script and summarise its output."
+      }
+    }
+  ]
+}
