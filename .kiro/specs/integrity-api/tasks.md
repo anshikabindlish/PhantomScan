@@ -2,7 +2,7 @@
 
 ## Phase 1 — fixtures
 
-- [ ] 1. Set up the `backend/app/` package, config, and test scaffold
+- [x] 1. Set up the `backend/app/` package, config, and test scaffold
   - create `backend/app/` with `__init__.py`; add `backend/tests/`
   - add FastAPI, uvicorn, SimpleITK, pydantic, pydantic-settings, pytest, httpx
     to `backend/requirements.txt`
@@ -10,30 +10,30 @@
     `fixtures_dir`, `source_mode`)
   - _Requirements: 6.2, 9.1_
 
-- [ ] 2. Define response schemas from `api.md` (`schemas.py`)
+- [x] 2. Define response schemas from `api.md` (`schemas.py`)
   - `Status` literal; `ScanListItem`, `Seal`, `Physics`, `Box`, `Ai`,
     `Integrity`, and the internal `IntegrityData` (with `has_mask`)
   - Pydantic v2, `extra="forbid"`, enums as `Literal`
   - _Requirements: 1.1, 2.1, 2.4, 5.1_
 
-- [ ] 3. Define the data-source interface (`sources/base.py`)
+- [x] 3. Define the data-source interface (`sources/base.py`)
   - `ScanSource` ABC: `list_scans`, `get_integrity`, `get_volume_path`,
     `get_mask_path`; `None` means "not found"
   - _Requirements: 5.1, 7.1_
 
-- [ ] 4. SimpleITK NRRD helpers (`nrrd.py`)
+- [x] 4. SimpleITK NRRD helpers (`nrrd.py`)
   - `write_volume` (int16, z-first = k order bottom-to-top),
     `write_mask` (uint8, copies volume geometry), `read_image`
   - unit tests: dtypes (int16 / uint8), mask geometry equals volume geometry
   - _Requirements: 3.1, 3.3, 4.1, 4.2, 5.2, 5.3, 9.1_
 
-- [ ] 5. Generate the three fixtures (`backend/fixtures/`)
-  - [ ] 5.1 Write `generate.py` to synthesize NRRD volumes + masks with the
+- [x] 5. Generate the three fixtures (`backend/fixtures/`)
+  - [x] 5.1 Write `generate.py` to synthesize NRRD volumes + masks with the
     helpers; commit the generated `.nrrd` files
     - `scan-signed-ok` (64 slices, no mask), `scan-signed-tampered` (64, mask
       over slices 41-44), `scan-unsigned` (48, mask over the AI box)
     - _Requirements: 1.2, 3.1, 4.1, 4.2_
-  - [ ] 5.2 Write `scans.json`: list items + full integrity payloads with
+  - [x] 5.2 Write `scans.json`: list items + full integrity payloads with
     `has_mask`, internally consistent per status
     - `signed_ok`: empty `tampered_slices`, ai `off`/box null, no mask
     - `signed_tampered`: `tampered_slices == [41,42,43,44]`, physics + ai box
@@ -45,7 +45,7 @@
     - `report` produced by `build_report`, ending with the safety notice
     - _Requirements: 1.2, 1.3, 2.2, 2.3, 2.4, 2.5, 8.1, 8.2, 8.3_
 
-- [ ] 6. Implement the report builder (`report.py`)
+- [x] 6. Implement the report builder (`report.py`)
   - `build_report(data)` composes the `report` string from `status`, `seal`,
     `physics`, `ai` only; no diagnosis/treatment/finding not in the payload;
     always ends with "Research demo. Not for clinical use."
