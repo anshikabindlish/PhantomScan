@@ -27,14 +27,14 @@
   - [x] 3.3 Unit tests: record round-trip, double-put idempotency (one row)
     - _Requirements: 3.1, 3.4_
 
-- [ ] 4. Implement KMS signing and public-key cache (`kms.py`)
-  - [ ] 4.1 `sign(digest)` via boto3 KMS (ECC_NIST_P256, ECDSA_SHA_256, DIGEST),
+- [x] 4. Implement KMS signing and public-key cache (`kms.py`)
+  - [x] 4.1 `sign(digest)` via boto3 KMS (ECC_NIST_P256, ECDSA_SHA_256, DIGEST),
     returning signature + key_id
     - _Requirements: 2.1, 2.2_
-  - [ ] 4.2 `get_public_key(key_id)` fetching once per key id and caching the
+  - [x] 4.2 `get_public_key(key_id)` fetching once per key id and caching the
     parsed cryptography public key
     - _Requirements: 4.3_
-  - [ ] 4.3 Unit tests with a stubbed KMS client; sign-failure path raises
+  - [x] 4.3 Unit tests with a stubbed KMS client; sign-failure path raises
     - _Requirements: 2.1, 2.3_
 
 - [x] 5. Implement local verification (`verify.py`)
