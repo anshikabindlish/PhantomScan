@@ -18,13 +18,13 @@
     PixelData change alters digest, missing-field errors
     - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-- [ ] 3. Implement the ledger (`ledger.py`)
-  - [ ] 3.1 Define the `Ledger` abstract base (`put`, `get`) with no SQLite leakage
+- [x] 3. Implement the ledger (`ledger.py`)
+  - [x] 3.1 Define the `Ledger` abstract base (`put`, `get`) with no SQLite leakage
     - _Requirements: 3.2, 3.3_
-  - [ ] 3.2 Implement `SqliteLedger` with `sop_uid` primary key and
+  - [x] 3.2 Implement `SqliteLedger` with `sop_uid` primary key and
     `ON CONFLICT DO NOTHING`; digest/signature as BLOBs
     - _Requirements: 3.1, 3.4_
-  - [ ] 3.3 Unit tests: record round-trip, double-put idempotency (one row)
+  - [x] 3.3 Unit tests: record round-trip, double-put idempotency (one row)
     - _Requirements: 3.1, 3.4_
 
 - [ ] 4. Implement KMS signing and public-key cache (`kms.py`)
@@ -37,7 +37,7 @@
   - [ ] 4.3 Unit tests with a stubbed KMS client; sign-failure path raises
     - _Requirements: 2.1, 2.3_
 
-- [ ] 5. Implement local verification (`verify.py`)
+- [x] 5. Implement local verification (`verify.py`)
   - `verify_signature(public_key, signature, digest)` using Prehashed SHA-256,
     returning False on InvalidSignature, never calling KMS
   - unit tests against a locally generated EC P-256 key (valid + corrupted sig)
