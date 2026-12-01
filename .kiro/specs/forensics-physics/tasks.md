@@ -31,20 +31,20 @@ Build `ml/physics.py`, a CPU-only physics tamper detector, in a single increment
   - Build the raw mask `(anom_vox >= threshold) & lungs_vox` as uint8, then drop every connected component below 50 voxels using `scipy.ndimage.label` + `ndimage.sum`; emit `mask` via `_to_image(..., sitkUInt8)` (_Requirements: 1.6, 2.7, 2.8_).
   - Build `lungs` from `lungs_vox` as uint8 via `_to_image(..., sitkUInt8)`, set `suspicious_slices = sorted(k for k in range(K) if mask_clean[k].any())`, and return the five-key dict; `CopyInformation` keeps all three images at volume geometry (_Requirements: 1.2, 1.4, 1.7, 1.8, 2.9_).
 
-- [ ] 5. Write the pytest suite in `ml/tests/test_physics.py`
+- [x] 5. Write the pytest suite in `ml/tests/test_physics.py`
   - [x] 5.1 Build the synthetic fixtures and run `run_physics`
     - Use `write_series` and `phantom` from `ml/tests/synth_dicom.py` to write a small lung phantom, load it with `load_series`, and call `run_physics` once for reuse across tests (_Requirements: 5.1, 5.2_).
-  - [-] 5.2 Geometry test (Property 1)
+  - [x] 5.2 Geometry test (Property 1)
     - Assert `GetSize`, `GetSpacing`, `GetOrigin`, `GetDirection` of `anomaly`, `mask`, `lungs` each equal the loaded volume's (_Requirements: 1.8, 5.3_).
-  - [-] 5.3 Contract, ranges, and mask tests (Properties 2, 3, 4, 6)
+  - [x] 5.3 Contract, ranges, and mask tests (Properties 2, 3, 4, 6)
     - Assert the five keys, `len(slice_scores) == K`, value ranges (slice_scores and anomaly in 0..1 float32, mask/lungs uint8 0/1), `suspicious_slices` sorted-unique-in-range and equal to `[k for k in range(K) if mask[k].any()]`, and every mask component has >= 50 voxels (_Requirements: 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 2.8, 2.9_).
-  - [-] 5.4 Empty / no-lung test (Property 8)
+  - [x] 5.4 Empty / no-lung test (Property 8)
     - Build a lung-free series (uniform-HU block or phantom with the lung carve-out removed); assert all-zero `slice_scores`, empty `suspicious_slices`, all-zero `anomaly` and `mask`, and matching geometry (_Requirements: 4.2, 4.3, 4.4, 5.4_).
-  - [-] 5.5 Injected-patch detection test (behavioral)
+  - [x] 5.5 Injected-patch detection test (behavioral)
     - Overwrite a small in-lung region (away from the lung boundary) with a low-autocorrelation, slice-smooth patch; assert mean `anomaly` inside the patch exceeds mean `anomaly` in a matched clean in-lung region (_Requirements: 2.2, 2.3, 2.4_).
-  - [-] 5.6 Lung confinement test (Property 5)
+  - [x] 5.6 Lung confinement test (Property 5)
     - Assert `anomaly` and `mask` are exactly 0 wherever `lungs == 0` (_Requirements: 2.5, 2.7_).
-  - [-] 5.7 Document the manual real-data check (non-automated)
+  - [x] 5.7 Document the manual real-data check (non-automated)
     - In a module docstring or skipped test, document running `run_physics("data/ctgan/scans/exp1/4142")` and confirming the injected nodule at `i=381, j=229, k=150` lands on/near a suspicious slice with elevated local anomaly; not run in CI (_Requirements: 5.5_).
 
 ## Notes
