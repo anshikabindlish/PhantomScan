@@ -59,3 +59,5 @@ Thumbs.db
 
 # model weights (share via Drive)
 ml/models/*.pt
+ml/out/
+.hypothesis/

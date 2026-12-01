@@ -1,0 +1,203 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Implement candidate generation and cube extraction": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080227
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155087710
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155795574
+      }
+    ],
+    "1.2 Write property tests for candidate generation and cube extraction": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080253
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155799264
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156103390
+      }
+    ],
+    "2.1 Implement `score_candidates`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080302
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155799970
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156104077
+      }
+    ],
+    "2.2 Write property test for scoring order and length": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080328
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156107486
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156294584
+      }
+    ],
+    "3.1 Implement `grad_cam_heat` and `heat_box`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080354
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156107896
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156293696
+      }
+    ],
+    "3.2 Write property tests for heat map and box": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080378
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156297750
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156743372
+      }
+    ],
+    "4.1 Implement `analyze`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080402
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156298669
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156744226
+      }
+    ],
+    "4.2 Write example and property tests for `analyze`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080421
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156747695
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156958952
+      }
+    ],
+    "5. Command-line interface in `ml/analyze.py`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080452
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156748357
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156958134
+      }
+    ],
+    "6. Tests on the synthetic series in `ml/tests/test_analyze.py`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796155080475
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156961759
+      },
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796157212432
+      }
+    ],
+    "1. Candidate generation and cube extraction in `ml/infer.py`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156103442
+      }
+    ],
+    "2. Candidate scoring in `ml/infer.py`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156294610
+      }
+    ],
+    "3. Grad-CAM heat map and bounding box in `ml/infer.py`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156743409
+      }
+    ],
+    "4. `analyze` orchestration in `ml/analyze.py`": [
+      {
+        "executionId": "22013a1a-249d-4510-bbe1-3129d40adbd3",
+        "chatSessionId": "sess_d2785583-27f8-462c-a330-9935de901048",
+        "timestamp": 1796156958978
+      }
+    ]
+  }
+}
