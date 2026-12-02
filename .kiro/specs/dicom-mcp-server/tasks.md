@@ -59,59 +59,59 @@ The server code lives in the `dicom_mcp` package inside `mcp/`, and the reposito
 - [x] 5. Checkpoint - foundation modules
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Implement HU conversion for slice statistics
-  - [ ] 6.1 Implement HU conversion and statistics helper
+- [x] 6. Implement HU conversion for slice statistics
+  - [x] 6.1 Implement HU conversion and statistics helper
     - In `clients.py` (or a small helper used by `server.py`), convert stored pixel values to HU with `HU = stored * RescaleSlope + RescaleIntercept`, applying DICOM defaults `RescaleSlope = 1` and `RescaleIntercept = 0` when either tag is absent, and compute `mean_hu`, `std_hu`, `min_hu`, `max_hu`.
     - _Requirements: 4.2, 4.3, 4.6_
 
-  - [ ]* 6.2 Write property test for HU conversion with rescale defaults
+  - [x]* 6.2 Write property test for HU conversion with rescale defaults
     - **Property 4: HU conversion applies rescale with DICOM defaults**
     - **Validates: Requirements 4.2, 4.3, 4.6**
     - Tag: `# Feature: dicom-mcp-server, Property 4`; generate random int16 pixel arrays with random or absent slope/intercept, compare HU array and the four statistics to a NumPy reference; min 100 iterations.
 
-- [ ] 7. Implement the FastMCP server and the four tools
-  - [ ] 7.1 Build the FastMCP app and wire configuration/startup
+- [x] 7. Implement the FastMCP server and the four tools
+  - [x] 7.1 Build the FastMCP app and wire configuration/startup
     - Create `mcp/dicom_mcp/server.py` importing `from mcp.server.fastmcp import FastMCP` (the load-bearing line that resolves to the installed SDK), constructing the `FastMCP` app, building clients from `load_config(os.environ)`, and defining `main()` that converts `MissingConfigError` into a `config_missing` error result naming the variable and runs over stdio. Make the module runnable as a script (`if __name__ == "__main__": main()`).
     - _Requirements: 1.1, 1.2, 1.3, 1.7, 9.8_
 
-  - [ ] 7.2 Implement `list_scans` and `verify_scan` tools
+  - [x] 7.2 Implement `list_scans` and `verify_scan` tools
     - `list_scans()` returns for each scan the id, name, slice count, and seal status; a non-success Backend status returns a `backend_request_failed` error naming the request. `verify_scan(scan_id)` returns `status`, `checked_slices`, `tampered_slices`; Backend 404 → `scan_not_found`, other non-success → `backend_request_failed`.
     - _Requirements: 2.1, 2.2, 2.3, 5.1, 5.2, 5.3, 5.4, 13.2, 13.3_
 
-  - [ ] 7.3 Implement `read_tags` and `slice_stats` tools
+  - [x] 7.3 Implement `read_tags` and `slice_stats` tools
     - `read_tags(scan_id, k)` uses `scan_id` as the Orthanc series id, selects slice `k` via `ordered_instance_ids`, reads tags, applies `deidentify`, and returns the de-identified tags. `slice_stats(scan_id, k)` selects slice `k` by the same ordering, fetches pixel values, and returns the HU statistics from task 6.1. Out-of-range `k` → `slice_index_out_of_range` (checked before any slice read); absent series (including fixture-mode id) → `scan_not_found`.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 4.1, 4.4, 4.5, 4.7, 7.1, 7.2, 13.2, 13.3_
 
-  - [ ]* 7.4 Write property test for out-of-range slice index
+  - [x]* 7.4 Write property test for out-of-range slice index
     - **Property 5: Out-of-range slice index produces a slice-index error**
     - **Validates: Requirements 3.4, 4.5**
     - Tag: `# Feature: dicom-mcp-server, Property 5`; generate random slice counts `n` and random `k` outside `[0, n)`; assert both `read_tags` and `slice_stats` return `slice_index_out_of_range` and perform no slice read; min 100 iterations.
 
-  - [ ]* 7.5 Write property test for absent-series scan-not-found
+  - [x]* 7.5 Write property test for absent-series scan-not-found
     - **Property 6: An absent series produces a scan-not-found error**
     - **Validates: Requirements 3.5, 3.6, 4.7**
     - Tag: `# Feature: dicom-mcp-server, Property 6`; generate `scan_id`s that the Orthanc fake does not expose; assert `read_tags` and `slice_stats` return `scan_not_found`; min 100 iterations.
 
-  - [ ]* 7.6 Write property test for verify_scan error mapping
+  - [x]* 7.6 Write property test for verify_scan error mapping
     - **Property 7: verify_scan maps Backend status to the correct error kind**
     - **Validates: Requirements 5.2, 5.3, 5.4**
     - Tag: `# Feature: dicom-mcp-server, Property 7`; draw statuses from `{404}` and other non-success codes, plus success responses; assert `scan_not_found` for 404, `backend_request_failed` otherwise, and the seal fields for success; min 100 iterations.
 
-  - [ ]* 7.7 Write property test for list_scans source-derived fields
+  - [x]* 7.7 Write property test for list_scans source-derived fields
     - **Property 8: list_scans output carries exactly the source-derived fields**
     - **Validates: Requirements 2.2**
     - Tag: `# Feature: dicom-mcp-server, Property 8`; generate `GET /scans` payloads; assert each returned item contains exactly id, name, slice count, and Seal_Status equal to the source; min 100 iterations.
 
-  - [ ]* 7.8 Write unit tests for tool wiring and tool registration
+  - [x]* 7.8 Write unit tests for tool wiring and tool registration
     - Assert the server registers exactly the four tool names `list_scans`, `read_tags`, `slice_stats`, `verify_scan`; cover `list_scans`/`verify_scan` happy-path and failure branches and Orthanc wiring for `read_tags`/`slice_stats` using synthetic pydicom instances and fake HTTP responses.
     - _Requirements: 1.1, 1.3, 2.1, 2.3, 3.1, 4.1, 5.1_
 
-- [ ] 8. Build test fakes and the three mandatory tests
-  - [ ] 8.1 Implement fake HTTP transport and synthetic pydicom fixtures
+- [x] 8. Build test fakes and the three mandatory tests
+  - [x] 8.1 Implement fake HTTP transport and synthetic pydicom fixtures
     - Create reusable test fakes under `mcp/tests/`: a recording fake HTTP transport that captures request method and URL for both Orthanc and the Backend, and helpers that build synthetic in-memory pydicom slices (including `Patient*` tags, `ImagePositionPatient`, `RescaleSlope`, `RescaleIntercept`). No live services.
     - _Requirements: 12.1, 12.3, 12.4_
 
-  - [ ]* 8.2 Write the three mandatory tests
+  - [x]* 8.2 Write the three mandatory tests
     - (a) No `Patient*` field in any tool output: drive every tool against fakes whose DICOM data includes `Patient*` tags and assert no output key begins with `Patient`. (b) Only GET requests: assert the recorded method set across all four tools is exactly `{"GET"}`. (c) `mcp` resolves to the installed SDK: import the server module and assert `mcp.__file__` lives under `.venv`/site-packages, not the repository `mcp/` directory.
     - _Requirements: 12.5, 12.6, 12.7_
 
