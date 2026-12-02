@@ -114,7 +114,7 @@
   - add `BEDROCK_MODEL_ID` (placeholder) to `.env.example`
   - _Requirements: 10.2, 10.3_
 
-- [ ] 14. Implement the Bedrock report path (`report_llm.py`)
+- [x] 14. Implement the Bedrock report path (`report_llm.py`)
   - `generate_report(data, settings, client_factory=_default_client)`: build the
     findings JSON (`status`, `seal`, `physics`, `ai` only), read the system
     prompt, call the `bedrock-runtime` Converse API with the model id and region
