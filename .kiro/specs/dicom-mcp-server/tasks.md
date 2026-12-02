@@ -15,24 +15,24 @@ The server code lives in the `dicom_mcp` package inside `mcp/`, and the reposito
   - Create the `mcp/tests/` directory with a package marker suitable for pytest, ensuring it does NOT introduce an `mcp` module that shadows the installed SDK.
   - _Requirements: 1.4, 1.5, 10.1, 10.2, 10.3, 12.1, 12.2_
 
-- [ ] 2. Implement environment-driven configuration
-  - [ ] 2.1 Implement `config.py` (Config, MissingConfigError, load_config)
+- [x] 2. Implement environment-driven configuration
+  - [x] 2.1 Implement `config.py` (Config, MissingConfigError, load_config)
     - Create `mcp/dicom_mcp/config.py` with a frozen `Config` dataclass (`backend_url`, `orthanc_base_url`, `orthanc_username`, `orthanc_password`), a `MissingConfigError` exception whose message names the missing variable, and `load_config(env: Mapping[str, str] = os.environ) -> Config`.
     - `PHANTOMSCAN_BACKEND_URL` falls back to `http://127.0.0.1:8000` when absent; `PROVENANCE_ORTHANC_BASE_URL` is required; credentials resolve from `PROVENANCE_ORTHANC_USERNAME`/`PROVENANCE_ORTHANC_PASSWORD` with fallback to `ORTHANC_USERNAME`/`ORTHANC_PASSWORD` (PROVENANCE_* wins when both present).
     - When any required variable other than `PHANTOMSCAN_BACKEND_URL` is absent, raise `MissingConfigError` naming that variable. No credential values appear in source.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.7, 9.8_
 
-  - [ ]* 2.2 Write property test for configuration resolution
+  - [x]* 2.2 Write property test for configuration resolution
     - **Property 9: Configuration resolution honors defaults, name precedence, and missing-var naming**
     - **Validates: Requirements 9.2, 9.4, 9.5, 9.8**
     - Tag: `# Feature: dicom-mcp-server, Property 9`; generate env mappings with/without each variable and with both credential names present; min 100 iterations.
 
-- [ ] 3. Implement patient de-identification
-  - [ ] 3.1 Implement `deid.py` (is_patient_field, deidentify)
+- [x] 3. Implement patient de-identification
+  - [x] 3.1 Implement `deid.py` (is_patient_field, deidentify)
     - Create `mcp/dicom_mcp/deid.py` with `is_patient_field(keyword) -> bool` (true when the DICOM keyword begins with `Patient`) and `deidentify(tags: Mapping) -> dict` returning a copy with every `Patient*` key removed and all non-patient keys preserved unchanged. Pure function, no I/O.
     - _Requirements: 7.1, 7.2, 3.3_
 
-  - [ ]* 3.2 Write property test for the de-identification invariant
+  - [x]* 3.2 Write property test for the de-identification invariant
     - **Property 1: De-identification removes every patient field**
     - **Validates: Requirements 3.3, 7.1, 7.2**
     - Tag: `# Feature: dicom-mcp-server, Property 1`; generate tag mappings mixing arbitrary non-patient keywords with a random subset of `Patient*` keywords; assert no `Patient*` key remains and non-patient keys are unchanged; min 100 iterations.
