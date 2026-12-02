@@ -25,12 +25,53 @@ import os
 import numpy as np
 import SimpleITK as sitk
 
-from ml import infer
+from ml import infer, noise_clf
 from ml.data.load import load_series, save_nrrd
 from ml.physics import run_physics
 
-# Default checkpoint location (mirrors ml.infer.CKPT_PATH).
-CKPT_PATH = "ml/models/best.pt"
+# Default AI model: the noise-feature classifier (test AUC 0.874, see ml/MODEL_CARD.md).
+# A path ending in ".npz" selects it; any other existing path (e.g. ml/models/best.pt)
+# selects the older MONAI CNN + Grad-CAM branch (test AUC 0.70).
+CKPT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "noise_clf_train.npz")
+NOISE_HALF = (6, 12, 12)  # heat/box half-size around a flagged candidate, voxels (k, j, i)
+
+
+def _noise_branch(vol_hu, physics, spacing, shape):
+    """Score lump + physics-peak candidates with the noise classifier.
+
+    Returns (score, box, heat). heat holds each flagged candidate's probability in a
+    small box around it (max-merged); box surrounds the top candidate when >= 0.5.
+    """
+    lungs = sitk.GetArrayFromImage(physics["lungs"]).astype(bool)
+    pts = noise_clf.lump_candidates(vol_hu, spacing, lungs)                # (k, j, i)
+    pts += [(k, j, i) for (i, j, k) in infer.candidate_centres(physics)]  # physics peaks
+    kept = []
+    for p in pts:  # drop near-duplicates (within 12 voxels)
+        if all(max(abs(p[0] - q[0]), abs(p[1] - q[1]), abs(p[2] - q[2])) >= 12 for q in kept):
+            kept.append(p)
+    probs = noise_clf.score_points(vol_hu, kept)
+    heat = np.zeros(shape, dtype=np.float32)
+    if len(probs) == 0:
+        return 0.0, None, heat
+
+    def _bounds(c):
+        lo = [max(c[a] - NOISE_HALF[a], 0) for a in range(3)]
+        hi = [min(c[a] + NOISE_HALF[a], shape[a] - 1) for a in range(3)]
+        return lo, hi
+
+    for c, pr in zip(kept, probs):
+        if pr >= infer.HEAT_THRESH:
+            lo, hi = _bounds(c)
+            region = heat[lo[0]:hi[0] + 1, lo[1]:hi[1] + 1, lo[2]:hi[2] + 1]
+            np.maximum(region, pr, out=region)
+    top = int(np.argmax(probs))
+    score = float(probs[top])
+    box = None
+    if score >= infer.HEAT_THRESH:
+        lo, hi = _bounds(kept[top])
+        box = {"i0": int(lo[2]), "j0": int(lo[1]), "k0": int(lo[0]),
+               "i1": int(hi[2]), "j1": int(hi[1]), "k1": int(hi[0])}
+    return score, box, heat
 
 
 def _write_json(path: str, obj: dict) -> None:
@@ -92,6 +133,10 @@ def analyze(
         score = 0.0
         box = None
         heat = np.zeros(phys_mask.shape, dtype=np.float32)
+    elif str(ckpt_path).endswith(".npz"):
+        # Noise-feature classifier (default). No torch/monai needed.
+        score, box, heat = _noise_branch(vol_hu, physics, volume_image.GetSpacing(), phys_mask.shape)
+        status = ai                                        # "experimental" or "ok", as requested
     else:
         ckpt = infer._load_checkpoint(ckpt_path)          # lazy torch import here
         centres = infer.candidate_centres(physics)
