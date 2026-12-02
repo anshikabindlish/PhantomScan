@@ -210,8 +210,12 @@ summary instead of a terse template.
    diagnosis or treatment advice, no finding absent from those fields, no
    clinical-accuracy claim, and always ending with the safety notice. The system
    prompt SHALL encode these constraints.
-7. The service SHALL cache the final `report` per scan under `backend/cache/` so
-   Bedrock is called at most once per scan.
+7. The service SHALL cache the final `report` per scan under `backend/cache/`
+   keyed by a SHA-256 of the canonical findings JSON sent to Bedrock (`status`,
+   `seal`, `physics`, `ai`), e.g. `backend/cache/<scan_id>/report-<hash12>.txt`,
+   so identical requests are served from cache while a changed seal result
+   produces a new report. The seal status itself SHALL be recomputed on every
+   `/integrity` request and SHALL NOT be served from a stale cache.
 8. Fixture mode SHALL keep the fixture reports and SHALL NOT call Bedrock.
 9. Tests SHALL exercise the Bedrock path with a stubbed `bedrock-runtime` client
    only and SHALL NOT call real AWS.

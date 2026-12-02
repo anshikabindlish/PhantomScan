@@ -136,3 +136,15 @@
   - confirm `FixtureSource` still serves the fixture `report` and never calls
     Bedrock (fixture-mode tests stay green with no AWS)
   - _Requirements: 10.5, 10.6, 10.8_
+
+- [x] 16. Key the report cache by findings hash; recompute the seal every request
+  - key the report cache by a SHA-256 of the canonical findings JSON (`status`,
+    `seal`, `physics`, `ai`) under `backend/cache/<scan_id>/report-<hash12>.txt`,
+    so a changed seal result regenerates the report while identical requests
+    still hit the cache
+  - recompute the seal status in `LiveSource.get_integrity` on every call;
+    never serve it from a stale per-process cache
+  - unit test: same scan, findings change from `signed_ok` to `signed_tampered`
+    with slices `[42]`; the second report is regenerated, mentions slice 42, and
+    the stub Bedrock client is called twice
+  - _Requirements: 10.7_
