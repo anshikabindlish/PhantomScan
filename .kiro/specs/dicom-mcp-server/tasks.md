@@ -8,7 +8,7 @@ The server code lives in the `dicom_mcp` package inside `mcp/`, and the reposito
 
 ## Tasks
 
-- [ ] 1. Establish the `dicom_mcp` package layout and dependency manifest
+- [x] 1. Establish the `dicom_mcp` package layout and dependency manifest
   - Create the `mcp/dicom_mcp/` directory with an empty `mcp/dicom_mcp/__init__.py` so `dicom_mcp` is importable.
   - Do NOT create `mcp/__init__.py`; the repository `mcp/` directory must remain a non-package so the installed SDK imported as `mcp` is not shadowed.
   - Create `mcp/requirements.txt` listing the MCP Python SDK plus every third-party runtime dependency the server imports: the MCP SDK, `httpx`, `numpy`, `pydicom`, and (for tests) `hypothesis` / `pytest`.
