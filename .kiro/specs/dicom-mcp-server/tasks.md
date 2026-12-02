@@ -124,7 +124,7 @@ The server code lives in the `dicom_mcp` package inside `mcp/`, and the reposito
     - Create `.kiro/settings/mcp.json` with a server entry whose `command` references the repository `.venv` Python interpreter and whose `args` reference `mcp/dicom_mcp/server.py`. Any env values defined for the entry are placeholders; the file contains no credential values.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5_
 
-- [ ] 10. Final checkpoint - full suite
+- [x] 10. Final checkpoint - full suite
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

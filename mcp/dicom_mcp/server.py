@@ -11,6 +11,17 @@ folder.
 from __future__ import annotations
 
 import os
+import sys
+
+# When launched as a script (``python mcp/dicom_mcp/server.py``) Python places
+# this file's own directory on sys.path, not the parent ``mcp/`` directory, so
+# ``import dicom_mcp`` would fail. Put the parent ``mcp/`` directory on the path
+# so the package resolves. The installed ``mcp`` SDK is a regular package in
+# site-packages and takes priority over the repository ``mcp/`` folder (which
+# has no ``__init__.py``), so this does not shadow the SDK.
+_MCP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _MCP_DIR not in sys.path:
+    sys.path.insert(0, _MCP_DIR)
 
 from mcp.server.fastmcp import FastMCP
 
