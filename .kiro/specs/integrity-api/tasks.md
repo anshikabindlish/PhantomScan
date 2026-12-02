@@ -86,21 +86,21 @@
 
 ## Phase 2 — real data (later)
 
-- [ ] 11. Implement `LiveSource` (`sources/live.py`) behind the same interface
-  - [ ] 11.1 Seal status from the provenance ledger (reuse provenance-seal
+- [x] 11. Implement `LiveSource` (`sources/live.py`) behind the same interface
+  - [x] 11.1 Seal status from the provenance ledger (reuse provenance-seal
     verify): `signed_ok` / `signed_tampered` / `unsigned`, with
     `tampered_slices` in k order
     - _Requirements: 2.2, 2.3, 5.1_
-  - [ ] 11.2 Assemble the volume from Orthanc, sort instances by
+  - [x] 11.2 Assemble the volume from Orthanc, sort instances by
     ImagePositionPatient z, write NRRD via `nrrd.write_volume` (cache per scan);
     read only geometry/identifier tags, ignore PHI tags
     - _Requirements: 3.1, 3.3, 5.2, 8.3_
-  - [ ] 11.3 Call `ml.analyze(scan_dir)`; map `findings["physics"]` and
+  - [x] 11.3 Call `ml.analyze(scan_dir)`; map `findings["physics"]` and
     `findings["ai"]` onto the schema unchanged; build `report` via
     `build_report`; serve `mask_path` via `nrrd.write_mask` in the volume
     geometry
     - _Requirements: 4.1, 4.2, 7.1, 7.2, 7.3, 8.1_
 
-- [ ] 12. Switch `source_mode` to `live` via config; add Orthanc/ledger/ML
+- [x] 12. Switch `source_mode` to `live` via config; add Orthanc/ledger/ML
   settings; confirm the endpoint contract and frontend are unchanged
   - _Requirements: 5.1, 7.1_

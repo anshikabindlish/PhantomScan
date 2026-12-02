@@ -1,7 +1,8 @@
 """Environment-driven settings for the integrity-api service.
 
-See design.md > Configuration. Phase 2 Orthanc/ledger/ML settings are not
-added here yet.
+See design.md > Configuration. ``source_mode`` selects the ``ScanSource``
+``main.py`` builds; the ``live_*`` fields configure Phase 2's ``LiveSource``
+(Orthanc endpoint, provenance ledger, ML AI mode, and the per-scan cache).
 """
 
 from __future__ import annotations
@@ -28,6 +29,22 @@ class Settings(BaseSettings):
     frontend_prod_url: str | None = None
     fixtures_dir: Path = _BACKEND_DIR / "fixtures"
     source_mode: Literal["fixture", "live"] = "fixture"
+
+    # --- Phase 2 (LiveSource) ---------------------------------------------
+    # The Orthanc endpoint and provenance ledger. Orthanc credentials come from
+    # the same env the provenance poller uses (PROVENANCE_ORTHANC_*); these
+    # fields only need to point LiveSource at the ledger it reads seals from.
+    orthanc_base_url: str = "http://127.0.0.1:8042"
+    orthanc_username: str | None = None
+    orthanc_password: str | None = None
+    ledger_path: str = "provenance_ledger.db"
+
+    # ML AI mode passed to ``ml.analyze`` (off / experimental / ok).
+    ml_ai_mode: Literal["off", "experimental", "ok"] = "experimental"
+
+    # Per-scan cache (gitignored) for assembled volumes, masks, and findings so
+    # each scan is assembled and analysed once.
+    cache_dir: Path = _BACKEND_DIR / "cache"
 
 
 def get_settings() -> Settings:
