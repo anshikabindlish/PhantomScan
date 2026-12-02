@@ -62,4 +62,6 @@ Thumbs.db
 # model weights (share via Drive)
 ml/models/*.pt
 ml/out/
+# backend LiveSource per-scan cache (assembled volumes, masks, findings)
+backend/cache/
 .hypothesis/
