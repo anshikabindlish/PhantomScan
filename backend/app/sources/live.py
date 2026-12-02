@@ -10,8 +10,10 @@ Three backing stores, one per concern, all behind the Phase 1 contract:
   ImagePositionPatient z, written as an int16 NRRD via ``nrrd.write_volume``.
 - **Physics + AI** — ``ml.analyze.analyze(scan_dir)`` for scans whose seal
   status is ``unsigned``. Its ``findings["physics"]`` and ``findings["ai"]`` map
-  onto the schema unchanged; ``report`` is built with ``build_report``; the mask
-  it writes is re-expressed in the volume geometry via ``nrrd.write_mask``.
+  onto the schema unchanged; ``report`` is produced by ``report_llm``
+  (``generate_report``: Bedrock when configured, else the ``build_report``
+  template); the mask it writes is re-expressed in the volume geometry via
+  ``nrrd.write_mask``.
 
 A scan id is an Orthanc *series* resource id. Results are cached per scan under
 ``cache_dir`` (gitignored) so each scan is assembled and analysed once. Only
@@ -35,7 +37,8 @@ import pydicom
 import SimpleITK as sitk
 
 from app import nrrd
-from app.report import build_report
+from app.config import Settings
+from app.report_llm import generate_report
 from app.schemas import Ai, Box, IntegrityData, Physics, ScanListItem, Seal
 from app.sources.base import ScanSource
 from provenance.models import Result
@@ -75,12 +78,20 @@ class LiveSource(ScanSource):
         *,
         ai_mode: str = "experimental",
         analyze_fn: AnalyzeFn | None = None,
+        settings: Settings | None = None,
     ) -> None:
         self._orthanc = orthanc
         self._sealer = sealer
         self._cache = Path(cache_dir)
         self._ai_mode = ai_mode
         self._analyze = analyze_fn or _default_analyze
+        # The report is produced via ``generate_report`` (Bedrock when
+        # configured, else the template). Default to settings pointed at this
+        # cache with Bedrock disabled, so the template is used unless caller
+        # supplies settings with a model id.
+        self._settings = settings or Settings(
+            bedrock_model_id=None, cache_dir=self._cache
+        )
         self._cache.mkdir(parents=True, exist_ok=True)
         # Per-process memo of the integrity payload so repeat requests do not
         # re-verify seals or re-run analyze within a run.
@@ -294,7 +305,8 @@ class LiveSource(ScanSource):
             has_mask=has_mask,
             report="",
         )
-        return data.model_copy(update={"report": build_report(data)})
+        report = generate_report(data, self._settings)
+        return data.model_copy(update={"report": report})
 
     def _physics_ai(
         self, scan_id: str, slices: list[_Slice]

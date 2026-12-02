@@ -376,3 +376,54 @@ def test_list_scans_reports_status_and_slice_count(tmp_path):
     # report built from payload, ends with the medical-safety notice
     data = source.get_integrity("series-list-ok")
     assert data.report.endswith("Research demo. Not for clinical use.")
+
+
+# --- report via Bedrock wiring (task 15) -------------------------------------
+
+
+def test_report_uses_bedrock_when_configured(tmp_path, monkeypatch):
+    """With a model id in settings, LiveSource's report is the stubbed reply.
+
+    A stub ``bedrock-runtime`` client is injected by patching the default client
+    factory; no real AWS call happens.
+    """
+    from app.config import Settings
+    import app.report_llm as report_llm
+
+    blobs = _make_series(tmp_path, "bedrock-ok")
+    sealer = Sealer(InMemoryLedger(), FakeSigner())
+    _seal_all(sealer, blobs)
+
+    orthanc = FakeOrthanc()
+    orthanc.add_series("series-bedrock", blobs)
+
+    reply = "Sealed and unchanged. Research demo. Not for clinical use."
+
+    class _StubClient:
+        def converse(self, **kwargs):
+            return {"output": {"message": {"content": [{"text": reply}]}}}
+
+    monkeypatch.setattr(report_llm, "_default_client", lambda settings: _StubClient())
+
+    settings = Settings(bedrock_model_id="model-x", cache_dir=tmp_path / "cache")
+    source = LiveSource(
+        orthanc, sealer, tmp_path / "cache", settings=settings
+    )
+
+    data = source.get_integrity("series-bedrock")
+    assert data.report == reply
+
+
+def test_report_falls_back_to_template_without_model_id(tmp_path):
+    """Default settings disable Bedrock, so the template report is served."""
+    blobs = _make_series(tmp_path, "tmpl")
+    sealer = Sealer(InMemoryLedger(), FakeSigner())
+    _seal_all(sealer, blobs)
+
+    orthanc = FakeOrthanc()
+    orthanc.add_series("series-tmpl", blobs)
+    source = LiveSource(orthanc, sealer, tmp_path / "cache")
+
+    data = source.get_integrity("series-tmpl")
+    assert "Seal verified" in data.report
+    assert data.report.endswith("Research demo. Not for clinical use.")

@@ -105,20 +105,22 @@ def _bedrock_report(data: IntegrityData, settings: Settings, client_factory: Cli
 def generate_report(
     data: IntegrityData,
     settings: Settings,
-    client_factory: ClientFactory = _default_client,
+    client_factory: ClientFactory | None = None,
 ) -> str:
     """Return the integrity report, Bedrock-written when possible else template.
 
     Caches the final report per scan under ``cache_dir/<scan_id>/report.txt``, so
-    Bedrock is invoked at most once per scan.
+    Bedrock is invoked at most once per scan. ``client_factory`` defaults to the
+    module-level ``_default_client``, resolved at call time so tests can patch it.
     """
+    factory = client_factory or _default_client
     cache_path = Path(settings.cache_dir) / data.scan_id / "report.txt"
     if cache_path.is_file():
         return cache_path.read_text()
 
     report: str | None = None
     if settings.bedrock_model_id:
-        report = _bedrock_report(data, settings, client_factory)
+        report = _bedrock_report(data, settings, factory)
     if report is None:
         report = build_report(data)
 

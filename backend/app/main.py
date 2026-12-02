@@ -36,7 +36,11 @@ def _build_source(settings: Settings) -> ScanSource:
     signer = _kms_signer(settings)
     sealer = Sealer(ledger, signer)
     return LiveSource(
-        orthanc, sealer, settings.cache_dir, ai_mode=settings.ml_ai_mode
+        orthanc,
+        sealer,
+        settings.cache_dir,
+        ai_mode=settings.ml_ai_mode,
+        settings=settings,
     )
 
 

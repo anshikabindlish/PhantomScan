@@ -130,7 +130,7 @@
     cache and does not re-invoke the client; the findings JSON carries no PHI
   - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.9_
 
-- [ ] 15. Wire `LiveSource` to `generate_report`; keep FixtureSource on fixtures
+- [x] 15. Wire `LiveSource` to `generate_report`; keep FixtureSource on fixtures
   - `LiveSource` builds its `report` via `generate_report(data, settings)`
     instead of `build_report` directly; pass the `Settings` into `LiveSource`
   - confirm `FixtureSource` still serves the fixture `report` and never calls
