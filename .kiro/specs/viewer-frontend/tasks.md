@@ -6,7 +6,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
 
 ## Tasks
 
-- [ ] 1. Initialise Next.js project and shared TypeScript types
+- [x] 1. Initialise Next.js project and shared TypeScript types
   - Run `npx create-next-app@latest` with App Router, TypeScript, and Tailwind CSS inside `frontend/`.
   - Enable `strict: true` in `tsconfig.json`.
   - Create `frontend/types/api.ts` with all six interfaces and the `ScanStatus` union: `Scan`, `IntegrityReport`, `SealResult`, `PhysicsResult`, `AIResult`, `BoundingBox`.
