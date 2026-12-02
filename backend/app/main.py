@@ -19,8 +19,46 @@ from app.sources.fixture import FixtureSource
 def _build_source(settings: Settings) -> ScanSource:
     if settings.source_mode == "fixture":
         return FixtureSource(settings.fixtures_dir)
-    # Phase 2: LiveSource. Not wired yet.
-    raise NotImplementedError(f"source_mode {settings.source_mode!r} not available")
+    # Phase 2: real data from Orthanc + provenance ledger + ml.analyze. Imported
+    # lazily so fixture-mode runs (and tests) never import the live stack.
+    from app.sources.live import LiveSource
+    from provenance.ledger import SqliteLedger
+    from provenance.orthanc import OrthancClient
+    from provenance.sealer import Sealer
+    from provenance.signer import Signer
+
+    orthanc = OrthancClient(
+        settings.orthanc_base_url,
+        username=settings.orthanc_username,
+        password=settings.orthanc_password,
+    )
+    ledger = SqliteLedger(settings.ledger_path)
+    signer = _kms_signer(settings)
+    sealer = Sealer(ledger, signer)
+    return LiveSource(
+        orthanc,
+        sealer,
+        settings.cache_dir,
+        ai_mode=settings.ml_ai_mode,
+        settings=settings,
+    )
+
+
+def _kms_signer(settings: Settings):  # pragma: no cover - requires AWS
+    """Build the KMS-backed signer for live verification.
+
+    Kept out of ``_build_source``'s import path so fixture mode never imports
+    boto3/KMS. Verification only needs the public key, which the signer fetches
+    from KMS by the key id stored on each ledger record.
+    """
+    import boto3
+
+    from provenance.config import get_settings as get_provenance_settings
+    from provenance.kms import KmsSigner
+
+    prov = get_provenance_settings()
+    kms_client = boto3.client("kms", region_name=prov.aws_region)
+    return KmsSigner(key_id=prov.kms_key_id, kms_client=kms_client)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

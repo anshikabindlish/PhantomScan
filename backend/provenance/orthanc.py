@@ -62,6 +62,22 @@ class OrthancClient:
         response.raise_for_status()
         return response.json()
 
+    def list_series(self) -> list[str]:
+        """Return every series resource id known to Orthanc."""
+        response = self._client.get("/series")
+        response.raise_for_status()
+        return list(response.json())
+
+    def get_series(self, series_id: str) -> dict:
+        """Return the series resource JSON (main tags, instance ids)."""
+        response = self._client.get(f"/series/{series_id}")
+        response.raise_for_status()
+        return response.json()
+
+    def get_series_instances(self, series_id: str) -> list[str]:
+        """Return the instance resource ids belonging to a series."""
+        return list(self.get_series(series_id).get("Instances", []))
+
     def get_changes(self, since: int, limit: int) -> ChangesPage:
         """Return a page of the change log starting after sequence `since`."""
         response = self._client.get(

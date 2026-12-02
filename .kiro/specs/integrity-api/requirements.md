@@ -179,3 +179,39 @@ mistaken for a clinical diagnosis.
 2. Tests SHALL use pytest with FastAPI's test client.
 3. No application code outside `backend/` is required by Phase 1. The Phase 2 ML
    call targets `ml.analyze` owned by `ml/`.
+
+### 10. Plain-English report via Amazon Bedrock
+
+**User story:** As a radiologist, I want the integrity `report` written in clear,
+natural English so that I can read the seal, physics, and AI findings as a short
+summary instead of a terse template.
+
+**Acceptance criteria:**
+
+1. The service SHALL offer a Bedrock-backed report path that sends the scan's
+   findings JSON (`seal`, `physics`, `ai`, and the top-level `status`) to Amazon
+   Bedrock through the `boto3` `bedrock-runtime` Converse API and returns the
+   model's reply as the `report`.
+2. The model SHALL be addressed by the model id in the `BEDROCK_MODEL_ID`
+   environment variable, in the AWS region from `AWS_REGION`; neither SHALL be
+   hard-coded in source.
+3. The Converse call SHALL use the system prompt in
+   `backend/prompts/report_system.txt` and SHALL ask for 3 to 5 short
+   plain-English sentences for a radiologist.
+4. The Bedrock reply SHALL be used only when it ends with the exact notice
+   "Research demo. Not for clinical use."; a reply that does not end with that
+   notice SHALL be rejected.
+5. WHEN Bedrock is not configured (no `BEDROCK_MODEL_ID`), the call fails, or the
+   reply is rejected per criterion 4, THEN the service SHALL fall back to the
+   template `report` built by `build_report` from the same JSON. The service
+   SHALL never fail a request because of the Bedrock path.
+6. The Bedrock report SHALL obey the `medical-safety` rules exactly as the
+   template does: derived only from the fields present in the payload, no
+   diagnosis or treatment advice, no finding absent from those fields, no
+   clinical-accuracy claim, and always ending with the safety notice. The system
+   prompt SHALL encode these constraints.
+7. The service SHALL cache the final `report` per scan under `backend/cache/` so
+   Bedrock is called at most once per scan.
+8. Fixture mode SHALL keep the fixture reports and SHALL NOT call Bedrock.
+9. Tests SHALL exercise the Bedrock path with a stubbed `bedrock-runtime` client
+   only and SHALL NOT call real AWS.
