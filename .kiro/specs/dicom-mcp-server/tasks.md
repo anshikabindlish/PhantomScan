@@ -37,26 +37,26 @@ The server code lives in the `dicom_mcp` package inside `mcp/`, and the reposito
     - **Validates: Requirements 3.3, 7.1, 7.2**
     - Tag: `# Feature: dicom-mcp-server, Property 1`; generate tag mappings mixing arbitrary non-patient keywords with a random subset of `Patient*` keywords; assert no `Patient*` key remains and non-patient keys are unchanged; min 100 iterations.
 
-- [ ] 4. Implement read-only HTTP clients and slice ordering
-  - [ ] 4.1 Implement `clients.py` GET-only client and error type
+- [x] 4. Implement read-only HTTP clients and slice ordering
+  - [x] 4.1 Implement `clients.py` GET-only client and error type
     - Create `mcp/dicom_mcp/clients.py` with `HttpError(status_code, url)` and a `GetClient` exposing only a `get(path, *, params=None)` method (holding base URL and optional basic auth); it must expose no `post`/`put`/`delete`/`patch` attribute. `get` raises `HttpError(status_code, url)` on any non-2xx response.
     - _Requirements: 6.1, 6.2, 6.3, 9.6_
 
-  - [ ] 4.2 Implement `BackendClient` and `OrthancClient` with slice ordering
+  - [x] 4.2 Implement `BackendClient` and `OrthancClient` with slice ordering
     - Add `BackendClient` (`list_scans()` → `GET /scans`; `get_integrity(scan_id)` → `GET /scans/{id}/integrity`) and `OrthancClient` (`series_instance_ids`, `instance_tags`, `instance_pixel_values`, `ordered_instance_ids`) wrapping `GetClient`. Orthanc requests authenticate with the configured basic-auth credentials.
     - `ordered_instance_ids` reads each instance's `ImagePositionPatient`, sorts by the z component ascending (bottom to top), yielding 0-based ordering; `series_instance_ids` surfaces a 404/empty series as a not-found condition.
     - _Requirements: 2.1, 5.1, 6.1, 6.2, 8.1, 8.2, 9.6_
 
-  - [ ]* 4.3 Write property test for slice ordering determinism
+  - [x]* 4.3 Write property test for slice ordering determinism
     - **Property 3: Slice ordering is z-ascending and 0-based**
     - **Validates: Requirements 8.1, 8.2, 3.2, 4.4**
     - Tag: `# Feature: dicom-mcp-server, Property 3`; generate synthetic instances with distinct random z values shuffled before ordering; assert z-ascending order and that index 0 is the bottom slice; min 100 iterations.
 
-  - [ ]* 4.4 Write structural read-only unit test for GetClient
+  - [x]* 4.4 Write structural read-only unit test for GetClient
     - Assert `GetClient` exposes no `post`/`put`/`delete`/`patch` attribute.
     - _Requirements: 6.3_
 
-- [ ] 5. Checkpoint - foundation modules
+- [x] 5. Checkpoint - foundation modules
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 6. Implement HU conversion for slice statistics
