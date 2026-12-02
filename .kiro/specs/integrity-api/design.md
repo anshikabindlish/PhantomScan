@@ -203,8 +203,18 @@ lazily so fixture mode never imports boto3 for this path.
 
 The final `report` (whichever producer won) is cached per scan under
 `settings.cache_dir` (`backend/cache/`, already gitignored) as
-`<scan_id>/report.txt`. A present cache file is returned verbatim and Bedrock is
-not called again. `generate_report` reads/writes this cache.
+`<scan_id>/report-<hash12>.txt`, where `<hash12>` is the first 12 hex chars of a
+SHA-256 over the canonical findings JSON actually sent to Bedrock (`status`,
+`seal`, `physics`, `ai`, with sorted keys). A present cache file is returned
+verbatim and Bedrock is not called again. Keying by the findings means a changed
+seal result (e.g. a scan that flips to `signed_tampered` after an edit to slice
+42) produces a new cache file and a fresh report, while repeated identical
+requests still hit the cache. `generate_report` reads/writes this cache.
+
+The seal status is the authoritative tamper verdict, so `LiveSource` recomputes
+it from the current slices on every `/integrity` request and never serves it
+from a stale per-process cache; only the expensive volume, ML findings, mask,
+and report are cached on disk.
 
 ### Where each source uses it
 
