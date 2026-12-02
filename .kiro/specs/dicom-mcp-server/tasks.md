@@ -115,12 +115,12 @@ The server code lives in the `dicom_mcp` package inside `mcp/`, and the reposito
     - (a) No `Patient*` field in any tool output: drive every tool against fakes whose DICOM data includes `Patient*` tags and assert no output key begins with `Patient`. (b) Only GET requests: assert the recorded method set across all four tools is exactly `{"GET"}`. (c) `mcp` resolves to the installed SDK: import the server module and assert `mcp.__file__` lives under `.venv`/site-packages, not the repository `mcp/` directory.
     - _Requirements: 12.5, 12.6, 12.7_
 
-- [ ] 9. Configuration files and registration
-  - [ ] 9.1 Add PHANTOMSCAN_BACKEND_URL to .env.example
+- [x] 9. Configuration files and registration
+  - [x] 9.1 Add PHANTOMSCAN_BACKEND_URL to .env.example
     - Add the line `PHANTOMSCAN_BACKEND_URL=http://127.0.0.1:8000` to `.env.example`; ensure no credential values are introduced.
     - _Requirements: 9.9, 9.7_
 
-  - [ ] 9.2 Create .kiro/settings/mcp.json
+  - [x] 9.2 Create .kiro/settings/mcp.json
     - Create `.kiro/settings/mcp.json` with a server entry whose `command` references the repository `.venv` Python interpreter and whose `args` reference `mcp/dicom_mcp/server.py`. Any env values defined for the entry are placeholders; the file contains no credential values.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5_
 
