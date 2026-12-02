@@ -168,10 +168,10 @@ app/scans/[id]/page.tsx
 
 ## Data Models
 
-All types live in `frontend/types/api.ts` and are re-exported from `frontend/lib/api.ts`.
+All types live in `frontend/lib/api.ts` and are re-exported from `frontend/lib/api.ts`.
 
 ```typescript
-// types/api.ts
+// lib/api.ts
 
 export type ScanStatus = 'signed_ok' | 'signed_tampered' | 'unsigned';
 

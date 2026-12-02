@@ -9,13 +9,13 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
 - [x] 1. Initialise Next.js project and shared TypeScript types
   - Run `npx create-next-app@latest` with App Router, TypeScript, and Tailwind CSS inside `frontend/`.
   - Enable `strict: true` in `tsconfig.json`.
-  - Create `frontend/types/api.ts` with all six interfaces and the `ScanStatus` union: `Scan`, `IntegrityReport`, `SealResult`, `PhysicsResult`, `AIResult`, `BoundingBox`.
+  - Create `frontend/lib/api.ts` with all six interfaces and the `ScanStatus` union: `Scan`, `IntegrityReport`, `SealResult`, `PhysicsResult`, `AIResult`, `BoundingBox`.
   - Create `frontend/.env.local.example` with `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_USE_MOCK` entries.
   - _Requirements: 1.1, 1.2, 1.6, 10.1_
 
 - [ ] 2. Implement the typed API client and mock API
   - [ ] 2.1 Create `frontend/lib/api.ts` with `listScans`, `getIntegrity`, `volumeUrl`, `maskUrl`, and `ApiError`; throw a configuration error at module load if `NEXT_PUBLIC_API_URL` is unset.
-    - Re-export all types from `frontend/types/api.ts`.
+    - Re-export all types from `frontend/lib/api.ts`.
     - _Requirements: 1.3, 1.4, 1.5, 1.7_
 
   - [ ] 2.2 Create `frontend/lib/mockApi.ts` with the same four function signatures returning hard-coded data: `scan-ok` (`signed_ok`, 150 slices), `scan-tampered` (`signed_tampered`, 200 slices, `tampered_slices: [42, 87]`, `suspicious_slices: [41, 43, 86, 88]`, `ai.box` populated), `scan-unsigned` (`unsigned`, 120 slices).
