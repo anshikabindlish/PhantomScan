@@ -157,6 +157,74 @@ The `medical-safety` steering rules shape three things in this service:
   is reported with its test set, per the rule (requirement 8.4). The
   "Not for clinical use." notice in every report reinforces this.
 
+## Report generation — template and Bedrock (requirement 10)
+
+The `report` string has two producers, chosen at request time:
+
+- **Template (`report.build_report`).** The deterministic builder already in
+  place. It composes the string from the payload's own fields and ends with the
+  safety notice. It is the single source of medical-safety-correct text and
+  stays the fallback.
+- **Bedrock (`report_llm.generate_report`).** A new module that asks Amazon
+  Bedrock to rewrite the same findings as 3–5 plain-English sentences for a
+  radiologist. It never replaces the template's guarantees; it is tried first,
+  validated, and discarded on any doubt.
+
+### `report_llm.py`
+
+```
+def generate_report(data: IntegrityData, settings: Settings,
+                     client_factory=_default_client) -> str
+```
+
+Flow:
+
+1. If `settings.bedrock_model_id` is unset, return `build_report(data)`
+   immediately (Bedrock not configured).
+2. Build the findings JSON from the payload — `status`, `seal`, `physics`, `ai`
+   only (the same fields the template uses; no PHI, nothing else) — and serialize
+   it.
+3. Read the system prompt from `backend/prompts/report_system.txt`.
+4. Create a `bedrock-runtime` client (region from `settings.aws_region`) and call
+   `converse(modelId=settings.bedrock_model_id, system=[{text: <prompt>}],
+   messages=[{role: "user", content:[{text: <findings JSON + ask>}]}])`.
+5. Extract the assistant text from the Converse response.
+6. Accept the reply only if, after stripping, it ends with the exact notice
+   `Research demo. Not for clinical use.`. Otherwise reject.
+7. On any exception, missing config, or a rejected reply, return
+   `build_report(data)`. The function never raises to the caller.
+
+`client_factory` is injected so tests pass a stub `bedrock-runtime` client and no
+real AWS or network call happens. The default factory calls
+`boto3.client("bedrock-runtime", region_name=settings.aws_region)`, imported
+lazily so fixture mode never imports boto3 for this path.
+
+### Caching (requirement 10.7)
+
+The final `report` (whichever producer won) is cached per scan under
+`settings.cache_dir` (`backend/cache/`, already gitignored) as
+`<scan_id>/report.txt`. A present cache file is returned verbatim and Bedrock is
+not called again. `generate_report` reads/writes this cache.
+
+### Where each source uses it
+
+- **`FixtureSource`** keeps using the fixture `report` from `scans.json`
+  unchanged. It never calls `generate_report`, so fixture mode never touches
+  Bedrock (requirement 10.8).
+- **`LiveSource`** composes its `report` through `generate_report(data,
+  settings)` instead of calling `build_report` directly, so live scans get the
+  Bedrock text when configured and the template otherwise. It passes the
+  `Settings` it was constructed with.
+
+### Medical safety
+
+Both producers obey the `medical-safety` rules. The template does so by
+construction. The Bedrock path does so by (a) sending only the four payload
+fields, (b) the system prompt in `report_system.txt`, which forbids guessing,
+diagnosis, and treatment advice and requires the safety notice, and (c) the
+hard ending-notice check that rejects any reply missing the notice, falling back
+to the template. No clinical-accuracy claim is produced by either path.
+
 ## Configuration (config.py)
 
 Pydantic `BaseSettings`:
@@ -167,6 +235,10 @@ Pydantic `BaseSettings`:
 - `fixtures_dir: Path` — defaults to `backend/fixtures`.
 - `source_mode: Literal["fixture","live"]` — defaults to `fixture`; selects
   which `ScanSource` `main.py` instantiates.
+- `bedrock_model_id: str | None` — the Bedrock model id (env `BEDROCK_MODEL_ID`);
+  `None` disables the Bedrock report path.
+- `aws_region: str` — the AWS region for the `bedrock-runtime` client (env
+  `AWS_REGION`).
 - Phase 2 adds Orthanc URL/creds, ledger path, ML scan-dir root (unused in
   Phase 1).
 

@@ -104,3 +104,35 @@
 - [x] 12. Switch `source_mode` to `live` via config; add Orthanc/ledger/ML
   settings; confirm the endpoint contract and frontend are unchanged
   - _Requirements: 5.1, 7.1_
+
+## Phase 3 — plain-English report via Bedrock
+
+- [x] 13. Add Bedrock settings, the system prompt, and `.env.example`
+  - add `bedrock_model_id: str | None` (env `BEDROCK_MODEL_ID`) and
+    `aws_region: str` (env `AWS_REGION`) to `config.Settings`
+  - create `backend/prompts/report_system.txt` with the exact system-prompt text
+  - add `BEDROCK_MODEL_ID` (placeholder) to `.env.example`
+  - _Requirements: 10.2, 10.3_
+
+- [ ] 14. Implement the Bedrock report path (`report_llm.py`)
+  - `generate_report(data, settings, client_factory=_default_client)`: build the
+    findings JSON (`status`, `seal`, `physics`, `ai` only), read the system
+    prompt, call the `bedrock-runtime` Converse API with the model id and region
+    from settings, return 3–5 plain-English sentences
+  - accept the reply only when it ends with "Research demo. Not for clinical
+    use."; on missing config, any exception, or a rejected reply, return
+    `build_report(data)`; never raise to the caller
+  - cache the final `report` per scan under `backend/cache/<scan_id>/report.txt`
+    so Bedrock is called at most once per scan
+  - unit tests with a stubbed `bedrock-runtime` client only (no real AWS): happy
+    path returns the model text; bad ending falls back to the template; raised
+    client error falls back; unset model id skips Bedrock; second call hits the
+    cache and does not re-invoke the client; the findings JSON carries no PHI
+  - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.9_
+
+- [ ] 15. Wire `LiveSource` to `generate_report`; keep FixtureSource on fixtures
+  - `LiveSource` builds its `report` via `generate_report(data, settings)`
+    instead of `build_report` directly; pass the `Settings` into `LiveSource`
+  - confirm `FixtureSource` still serves the fixture `report` and never calls
+    Bedrock (fixture-mode tests stay green with no AWS)
+  - _Requirements: 10.5, 10.6, 10.8_

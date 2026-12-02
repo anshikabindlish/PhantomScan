@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     fixtures_dir: Path = _BACKEND_DIR / "fixtures"
     source_mode: Literal["fixture", "live"] = "fixture"
 
+    # --- Bedrock report path (requirement 10) -----------------------------
+    # Model id for the plain-English report via Amazon Bedrock Converse. When
+    # unset, the service uses the template report from ``build_report``.
+    bedrock_model_id: str | None = None
+    # AWS region for the ``bedrock-runtime`` client.
+    aws_region: str = "us-east-1"
+
     # --- Phase 2 (LiveSource) ---------------------------------------------
     # The Orthanc endpoint and provenance ledger. Orthanc credentials come from
     # the same env the provenance poller uses (PROVENANCE_ORTHANC_*); these
