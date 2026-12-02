@@ -1,0 +1,12 @@
+pydicom
+cryptography
+boto3
+pytest
+hypothesis
+fastapi
+uvicorn
+SimpleITK
+numpy
+httpx
+pydantic
+pydantic-settings
