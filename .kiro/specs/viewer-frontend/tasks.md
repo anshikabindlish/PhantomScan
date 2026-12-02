@@ -10,19 +10,17 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
   - Run `npx create-next-app@latest` with App Router, TypeScript, and Tailwind CSS inside `frontend/`.
   - Enable `strict: true` in `tsconfig.json`.
   - Create `frontend/lib/api.ts` with all six interfaces and the `ScanStatus` union: `Scan`, `IntegrityReport`, `SealResult`, `PhysicsResult`, `AIResult`, `BoundingBox`.
-  - Create `frontend/.env.local.example` with `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_USE_MOCK` entries.
+  - Create `frontend/.env.local.example` with a `NEXT_PUBLIC_API_URL` entry.
   - _Requirements: 1.1, 1.2, 1.6, 10.1_
 
 - [ ] 2. Implement the typed API client and mock API
-  - [ ] 2.1 Create `frontend/lib/api.ts` with `listScans`, `getIntegrity`, `volumeUrl`, `maskUrl`, and `ApiError`; throw a configuration error at module load if `NEXT_PUBLIC_API_URL` is unset.
+  - [x] 2.1 Create `frontend/lib/api.ts` with `listScans`, `getIntegrity`, `volumeUrl`, `maskUrl`, and `ApiError`; throw a configuration error at module load if `NEXT_PUBLIC_API_URL` is unset.
     - Re-export all types from `frontend/lib/api.ts`.
     - _Requirements: 1.3, 1.4, 1.5, 1.7_
 
-  - [ ] 2.2 Create `frontend/lib/mockApi.ts` with the same four function signatures returning hard-coded data: `scan-ok` (`signed_ok`, 150 slices), `scan-tampered` (`signed_tampered`, 200 slices, `tampered_slices: [42, 87]`, `suspicious_slices: [41, 43, 86, 88]`, `ai.box` populated), `scan-unsigned` (`unsigned`, 120 slices).
-    - _Requirements: 2.1, 2.2, 2.3_
+  - ~~[ ] 2.2 Create `frontend/lib/mockApi.ts`~~ _(removed)_
 
-  - [ ] 2.3 Create `frontend/lib/client.ts` that re-exports `listScans`, `getIntegrity`, `volumeUrl`, `maskUrl` from `mockApi.ts` when `NEXT_PUBLIC_USE_MOCK === 'true'`, and from `api.ts` otherwise.
-    - _Requirements: 2.4_
+  - ~~[ ] 2.3 Create `frontend/lib/client.ts`~~ _(removed)_
 
   - [ ]* 2.4 Write property tests for API client URL construction (Property 1) and decoder round-trips (Properties 2 and 3)
     - **Property 1: API client URL construction** — for any non-empty scan ID, `volumeUrl` and `maskUrl` return strings prefixed with `NEXT_PUBLIC_API_URL` and containing the scan ID.
@@ -166,7 +164,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
     - _Requirements: 10.3_
 
 - [ ] 15. Write Playwright integration tests for VTK.js viewer (Phase C)
-  - [ ]* 15.1 Write a Playwright test that starts the dev server with `NEXT_PUBLIC_USE_MOCK=false` and a stub HTTP server serving `ml/fixtures/test_volume.nrrd` and `ml/fixtures/test_mask.nrrd`; assert the volume viewer canvas appears, the loading indicator clears, and no error message is shown.
+  - [ ]* 15.1 Write a Playwright test that starts the dev server with a stub HTTP server serving `ml/fixtures/test_volume.nrrd` and `ml/fixtures/test_mask.nrrd`; assert the volume viewer canvas appears, the loading indicator clears, and no error message is shown.
     - **Validates: Requirements 7.1, 7.2, 7.6, 7.7**
 
 - [ ] 16. Final checkpoint — Ensure all tests pass, ask the user if questions arise.
@@ -179,7 +177,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
 - Checkpoints ensure incremental validation at the end of each major phase.
 - Property tests validate universal correctness properties using fast-check (at least 100 iterations each).
 - Unit tests validate specific examples and edge cases.
-- Phase A uses `NEXT_PUBLIC_USE_MOCK=true`; Phase C switches to the real API.
+- Phase A uses the backend in `backend/` (fixtures in `backend/fixtures`) as the mock; Phase C wires to the production API.
 
 ## Task Dependency Graph
 
@@ -187,34 +185,33 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
 {
   "waves": [
     { "id": 0, "tasks": ["1"] },
-    { "id": 1, "tasks": ["2.1", "2.2"] },
-    { "id": 2, "tasks": ["2.3"] },
-    { "id": 3, "tasks": ["2.4"] },
-    { "id": 4, "tasks": ["3.1", "3.2", "3.3"] },
-    { "id": 5, "tasks": ["3.4", "3.5", "3.6"] },
-    { "id": 6, "tasks": ["4"] },
-    { "id": 7, "tasks": ["5.1", "5.2"] },
-    { "id": 8, "tasks": ["5.3"] },
-    { "id": 9, "tasks": ["6.1", "6.2"] },
-    { "id": 10, "tasks": ["6.3"] },
-    { "id": 11, "tasks": ["6.4", "6.5"] },
-    { "id": 12, "tasks": ["7.1"] },
-    { "id": 13, "tasks": ["7.2", "7.3", "7.4"] },
-    { "id": 14, "tasks": ["8.1"] },
-    { "id": 15, "tasks": ["8.2"] },
-    { "id": 16, "tasks": ["9.1"] },
-    { "id": 17, "tasks": ["9.2"] },
-    { "id": 18, "tasks": ["9.3", "9.4", "9.5", "9.6", "9.7"] },
-    { "id": 19, "tasks": ["10"] },
-    { "id": 20, "tasks": ["11.1"] },
-    { "id": 21, "tasks": ["11.2"] },
-    { "id": 22, "tasks": ["12.1"] },
-    { "id": 23, "tasks": ["12.2", "12.3"] },
-    { "id": 24, "tasks": ["12.4"] },
-    { "id": 25, "tasks": ["13"] },
-    { "id": 26, "tasks": ["14.1", "14.2"] },
-    { "id": 27, "tasks": ["15.1"] },
-    { "id": 28, "tasks": ["16"] }
+    { "id": 1, "tasks": ["2.1"] },
+    { "id": 2, "tasks": ["2.4"] },
+    { "id": 3, "tasks": ["3.1", "3.2", "3.3"] },
+    { "id": 4, "tasks": ["3.4", "3.5", "3.6"] },
+    { "id": 5, "tasks": ["4"] },
+    { "id": 6, "tasks": ["5.1", "5.2"] },
+    { "id": 7, "tasks": ["5.3"] },
+    { "id": 8, "tasks": ["6.1", "6.2"] },
+    { "id": 9, "tasks": ["6.3"] },
+    { "id": 10, "tasks": ["6.4", "6.5"] },
+    { "id": 11, "tasks": ["7.1"] },
+    { "id": 12, "tasks": ["7.2", "7.3", "7.4"] },
+    { "id": 13, "tasks": ["8.1"] },
+    { "id": 14, "tasks": ["8.2"] },
+    { "id": 15, "tasks": ["9.1"] },
+    { "id": 16, "tasks": ["9.2"] },
+    { "id": 17, "tasks": ["9.3", "9.4", "9.5", "9.6", "9.7"] },
+    { "id": 18, "tasks": ["10"] },
+    { "id": 19, "tasks": ["11.1"] },
+    { "id": 20, "tasks": ["11.2"] },
+    { "id": 21, "tasks": ["12.1"] },
+    { "id": 22, "tasks": ["12.2", "12.3"] },
+    { "id": 23, "tasks": ["12.4"] },
+    { "id": 24, "tasks": ["13"] },
+    { "id": 25, "tasks": ["14.1", "14.2"] },
+    { "id": 26, "tasks": ["15.1"] },
+    { "id": 27, "tasks": ["16"] }
   ]
 }
 ```

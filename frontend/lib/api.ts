@@ -41,3 +41,41 @@ export interface IntegrityReport {
   mask_url: string | null;
   report: string;
 }
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(`HTTP ${status}: ${message}`);
+    this.name = 'ApiError';
+  }
+}
+
+const BASE_URL = (() => {
+  const url = process.env.NEXT_PUBLIC_API_URL;
+  if (!url) throw new Error('NEXT_PUBLIC_API_URL is not set');
+  return url.replace(/\/$/, '');
+})();
+
+export async function listScans(): Promise<Scan[]> {
+  const res = await fetch(`${BASE_URL}/scans`);
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  return res.json() as Promise<Scan[]>;
+}
+
+export async function getIntegrity(id: string): Promise<IntegrityReport> {
+  const res = await fetch(
+    `${BASE_URL}/scans/${encodeURIComponent(id)}/integrity`,
+  );
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  return res.json() as Promise<IntegrityReport>;
+}
+
+export function volumeUrl(id: string): string {
+  return `${BASE_URL}/scans/${encodeURIComponent(id)}/volume.nrrd`;
+}
+
+export function maskUrl(id: string): string {
+  return `${BASE_URL}/scans/${encodeURIComponent(id)}/mask.nrrd`;
+}
