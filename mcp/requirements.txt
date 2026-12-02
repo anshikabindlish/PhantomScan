@@ -1,0 +1,6 @@
+mcp<2
+httpx
+numpy
+pydicom
+hypothesis
+pytest

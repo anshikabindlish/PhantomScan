@@ -93,9 +93,6 @@ class LiveSource(ScanSource):
             bedrock_model_id=None, cache_dir=self._cache
         )
         self._cache.mkdir(parents=True, exist_ok=True)
-        # Per-process memo of the integrity payload so repeat requests do not
-        # re-verify seals or re-run analyze within a run.
-        self._integrity: dict[str, IntegrityData] = {}
 
     # -- interface ---------------------------------------------------------
 
@@ -116,14 +113,17 @@ class LiveSource(ScanSource):
         return items
 
     def get_integrity(self, scan_id: str) -> IntegrityData | None:
-        if scan_id in self._integrity:
-            return self._integrity[scan_id]
+        # The seal status is recomputed from the current slices on every call
+        # and never served from a stale per-process cache: tampering that
+        # happens after a scan was first opened (e.g. an edit to slice 42) must
+        # flip the status immediately. The expensive parts (volume, ML
+        # findings, mask, and the report) are still cached on disk, and the
+        # report cache is keyed by the findings hash so a changed seal result
+        # produces a fresh report.
         slices = self._load_series(scan_id)
         if slices is None:
             return None
-        data = self._build_integrity(scan_id, slices)
-        self._integrity[scan_id] = data
-        return data
+        return self._build_integrity(scan_id, slices)
 
     def get_volume_path(self, scan_id: str) -> Path | None:
         slices = self._load_series(scan_id)

@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "phantomscan-dicom": {
+      "command": ".venv/bin/python",
+      "args": ["mcp/dicom_mcp/server.py"],
+      "env": {
+        "PHANTOMSCAN_BACKEND_URL": "http://127.0.0.1:8000",
+        "PROVENANCE_ORTHANC_BASE_URL": "http://127.0.0.1:8042",
+        "PROVENANCE_ORTHANC_USERNAME": "<orthanc-username>",
+        "PROVENANCE_ORTHANC_PASSWORD": "<orthanc-password>"
+      },
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}

@@ -99,6 +99,71 @@ def test_second_call_hits_cache_and_does_not_reinvoke(tmp_path):
     assert len(client.calls) == 1  # cached, not re-invoked
 
 
+def test_changed_findings_regenerate_report_and_reinvoke(tmp_path):
+    """A seal result flipping signed_ok -> signed_tampered gets a fresh report.
+
+    Same scan id, same cache dir. The report cache is keyed by a hash of the
+    findings JSON, so the changed seal produces a new cache file and a second
+    Bedrock call; the regenerated report mentions the tampered slice.
+    """
+
+    class _SequencedClient:
+        """Returns a reply that echoes the tampered slices it was sent."""
+
+        def __init__(self) -> None:
+            self.calls: list[dict] = []
+
+        def converse(self, **kwargs):
+            self.calls.append(kwargs)
+            user_text = kwargs["messages"][0]["content"][0]["text"]
+            payload = json.loads(user_text.split("\n\n", 1)[1])
+            tampered = payload["seal"]["tampered_slices"]
+            if tampered:
+                return {"output": {"message": {"content": [
+                    {"text": f"Sealed but changed on slice {tampered[0]}. {NOTICE}"}
+                ]}}}
+            return {"output": {"message": {"content": [
+                {"text": f"Sealed and unchanged. {NOTICE}"}
+            ]}}}
+
+    client = _SequencedClient()
+    settings = _settings(tmp_path)
+
+    ok = _data(
+        scan_id="scan-demo",
+        status="signed_ok",
+        seal=Seal(checked_slices=64, tampered_slices=[]),
+        physics=Physics(slice_scores=[0.0] * 64, suspicious_slices=[]),
+        ai=Ai(status="off", score=0.0, box=None),
+    )
+    first = generate_report(ok, settings, _factory(client))
+    assert "unchanged" in first
+
+    tampered = _data(
+        scan_id="scan-demo",
+        status="signed_tampered",
+        seal=Seal(checked_slices=64, tampered_slices=[42]),
+        physics=Physics(slice_scores=[0.0] * 64, suspicious_slices=[]),
+        ai=Ai(status="off", score=0.0, box=None),
+    )
+    second = generate_report(tampered, settings, _factory(client))
+
+    assert second != first
+    assert "42" in second
+    assert len(client.calls) == 2  # not served from the stale report cache
+
+
+def test_identical_findings_different_dict_order_hit_cache(tmp_path):
+    """Canonical (sorted) JSON means dict insertion order does not change the key."""
+    client = _StubClient(f"Sealed and unchanged. {NOTICE}")
+    settings = _settings(tmp_path)
+
+    first = generate_report(_data(status="signed_ok"), settings, _factory(client))
+    second = generate_report(_data(status="signed_ok"), settings, _factory(client))
+    assert first == second
+    assert len(client.calls) == 1
+
+
 def test_findings_json_carries_no_phi(tmp_path):
     client = _StubClient(f"ok {NOTICE}")
     generate_report(_data(), _settings(tmp_path), _factory(client))

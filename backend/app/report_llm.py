@@ -19,7 +19,11 @@ Safety by construction:
   request.
 
 The final report (whichever producer won) is cached per scan under
-``cache_dir/<scan_id>/report.txt`` so Bedrock is called at most once per scan.
+``cache_dir/<scan_id>/report-<hash12>.txt``, where ``<hash12>`` is the first 12
+hex chars of a SHA-256 over the canonical findings JSON actually sent to Bedrock
+(``status``, ``seal``, ``physics``, ``ai``). Keying by the findings means a
+changed seal result (e.g. a scan that becomes ``signed_tampered``) produces a
+new report while repeated identical requests still hit the cache.
 
 ``client_factory`` is injected so tests pass a stubbed ``bedrock-runtime``
 client; no real AWS call happens under test. The default factory imports boto3
@@ -28,6 +32,7 @@ lazily so callers that never reach the Bedrock path do not import it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Callable
@@ -59,14 +64,29 @@ def _default_client(settings: Settings) -> Any:
 
 
 def _findings_json(data: IntegrityData) -> str:
-    """Serialize only the payload fields the template uses: no PHI, nothing else."""
+    """Serialize only the payload fields the template uses: no PHI, nothing else.
+
+    ``sort_keys`` makes the output canonical so the same findings always produce
+    the same bytes, which the cache key (``_findings_hash``) relies on.
+    """
     payload = {
         "status": data.status,
         "seal": data.seal.model_dump(),
         "physics": data.physics.model_dump(),
         "ai": data.ai.model_dump(),
     }
-    return json.dumps(payload)
+    return json.dumps(payload, sort_keys=True)
+
+
+def _findings_hash(data: IntegrityData) -> str:
+    """First 12 hex chars of a SHA-256 over the canonical findings JSON.
+
+    This is the report cache key suffix: a changed ``status``/``seal``/
+    ``physics``/``ai`` yields a different hash and thus a fresh report, while
+    identical findings reuse the cached report.
+    """
+    digest = hashlib.sha256(_findings_json(data).encode("utf-8")).hexdigest()
+    return digest[:12]
 
 
 def _extract_text(response: dict) -> str:
@@ -109,12 +129,19 @@ def generate_report(
 ) -> str:
     """Return the integrity report, Bedrock-written when possible else template.
 
-    Caches the final report per scan under ``cache_dir/<scan_id>/report.txt``, so
-    Bedrock is invoked at most once per scan. ``client_factory`` defaults to the
+    Caches the final report per scan under
+    ``cache_dir/<scan_id>/report-<hash12>.txt``, where ``<hash12>`` is a
+    SHA-256 of the canonical findings JSON. Identical findings reuse the cached
+    report; changed findings (e.g. a seal that flips to ``signed_tampered``)
+    produce a new file and a fresh report. ``client_factory`` defaults to the
     module-level ``_default_client``, resolved at call time so tests can patch it.
     """
     factory = client_factory or _default_client
-    cache_path = Path(settings.cache_dir) / data.scan_id / "report.txt"
+    cache_path = (
+        Path(settings.cache_dir)
+        / data.scan_id
+        / f"report-{_findings_hash(data)}.txt"
+    )
     if cache_path.is_file():
         return cache_path.read_text()
 
