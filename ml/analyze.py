@@ -26,7 +26,7 @@ import numpy as np
 import SimpleITK as sitk
 
 from ml import infer
-from ml.data.load import save_nrrd
+from ml.data.load import load_series, save_nrrd
 from ml.physics import run_physics
 
 # Default checkpoint location (mirrors ml.infer.CKPT_PATH).
@@ -77,17 +77,21 @@ def analyze(
     # built by CopyInformation from the same load_series image), so it is the
     # single geometry source of truth and avoids a second DICOM read.
     volume_image = physics["mask"]
-    vol_hu = sitk.GetArrayFromImage(volume_image).astype(np.float32)  # (K, J, I)
     phys_mask = sitk.GetArrayFromImage(physics["mask"]).astype(bool)
 
     use_ai = ai in ("experimental", "ok") and os.path.exists(ckpt_path)
+    # The AI must see the CT in Hounsfield units, not the 0/1 physics mask.
+    vol_hu = (
+        sitk.GetArrayFromImage(load_series(scan_dir)).astype(np.float32)
+        if use_ai else None
+    )  # (K, J, I)
 
     if not use_ai:
         # Off mode or missing checkpoint: physics-only, model never loaded.
         status = "off"
         score = 0.0
         box = None
-        heat = np.zeros(vol_hu.shape, dtype=np.float32)
+        heat = np.zeros(phys_mask.shape, dtype=np.float32)
     else:
         ckpt = infer._load_checkpoint(ckpt_path)          # lazy torch import here
         centres = infer.candidate_centres(physics)
