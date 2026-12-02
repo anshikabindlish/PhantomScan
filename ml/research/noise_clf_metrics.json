@@ -1,0 +1,12 @@
+{
+  "model": "RandomForest(500 trees) on 32 noise/texture features per 80^3 patch",
+  "chosen_by": "validation AUC (logreg 0.899, rf 0.991, hgb 0.982)",
+  "test_auc": 0.874,
+  "test_n": 85,
+  "test_tampered": 22,
+  "test_auc_injected_vs_real_tumour": 1.0,
+  "test_auc_removed_vs_lung": 0.861,
+  "recall_at_0.5": 0.59,
+  "false_positive_rate_at_0.5": 0.03,
+  "baseline_cnn_test_auc": 0.7
+}
