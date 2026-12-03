@@ -26,6 +26,17 @@ class HttpError(Exception):
         super().__init__(f"HTTP {status_code} for {url}")
 
 
+class UnreachableError(Exception):
+    """The service could not be reached at all (connection refused, DNS
+    failure, timeout), as opposed to answering with an HTTP error status.
+    """
+
+    def __init__(self, url: str, reason: str) -> None:
+        self.url = url
+        self.reason = reason
+        super().__init__(f"cannot reach {url}: {reason}")
+
+
 class GetClient:
     """A GET-only HTTP client.
 
@@ -48,9 +59,15 @@ class GetClient:
 
     def get(self, path: str, *, params: dict | None = None) -> httpx.Response:
         """Issue an HTTP GET. Raises HttpError(status_code, url) on any
-        non-2xx response.
+        non-2xx response, and UnreachableError(url, reason) when the service
+        cannot be reached at all.
         """
-        response = self._client.get(path, params=params)
+        try:
+            response = self._client.get(path, params=params)
+        except httpx.TransportError as exc:
+            raise UnreachableError(
+                str(self._client.base_url).rstrip("/"), type(exc).__name__
+            ) from exc
         if not (200 <= response.status_code < 300):
             raise HttpError(response.status_code, str(response.request.url))
         return response
