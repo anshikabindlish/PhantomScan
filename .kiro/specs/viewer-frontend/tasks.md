@@ -28,7 +28,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
     - **Property 3: IntegrityReport decoder round-trip** — serialise/deserialise a generated `IntegrityReport` and assert deep-equality.
     - **Validates: Requirements 1.3, 1.4, 1.5**
 
-- [ ] 3. Build shared UI components: SafetyBanner, StatusBadge, ErrorMessage
+- [x] 3. Build shared UI components: SafetyBanner, StatusBadge, ErrorMessage
   - [ ] 3.1 Create `frontend/components/SafetyBanner.tsx` as a fixed-top banner with text "Research demo. Not for clinical use." using `bg-gray-900 text-white` (contrast ≈ 16:1).
     - _Requirements: 3.1, 3.2, 3.3_
 
