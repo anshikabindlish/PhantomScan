@@ -194,3 +194,23 @@ python -m provenance
 
 Relative ledger/poll-state paths resolve against `backend/`, so a local run and
 the API share the same ledger regardless of the directory you launch from.
+
+## Load and warm the demo scans
+
+`load_demo.py` sends every scan in `data/demo/demo.yaml` to Orthanc, waits for
+the sealer to seal them, then requests each scan's integrity, volume and mask
+once so the slow first-time analysis is cached before anyone opens the viewer.
+It is safe to re-run. The deploy compose file runs it as the one-shot
+`demo-loader` service.
+
+```sh
+python scripts/load_demo.py                       # local: API on :8000, Orthanc on :4242
+python scripts/load_demo.py --api http://api:8000 --orthanc-host orthanc
+```
+
+The demo.yaml paths are relative to the repo root, or to `DEMO_DATA_ROOT` when
+set. Put the three CT-GAN scans at `data/ctgan/scans/exp1/{1356,4142,1779}`
+(public CT-GAN dataset, UCI #520). It ends by printing each scan's API id, which
+is also the Orthanc series id that `tamper_slice.py` takes.
+
+> Research demo. Not for clinical use. Public CT-GAN scans only.
