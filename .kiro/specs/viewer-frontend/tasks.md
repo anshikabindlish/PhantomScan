@@ -140,7 +140,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
   - [ ] 11.2 Create `frontend/app/scans/[id]/page.tsx` that reads `params.id`, calls `useIntegrity(id)`, and renders the three-column layout: `<LeftPanel>` with `activeSliceIndex` state, `<CentrePanel>`, and `<RightPanel>`. Show per-panel skeletons while loading and `<ErrorMessage>` on failure. Display the scan name as the page heading.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
 
-- [ ] 12. Implement the VTK.js volume viewer and slice views (Phase B)
+- [x] 12. Implement the VTK.js volume viewer and slice views (Phase B)
   - [ ] 12.1 Install `@kitware/vtk.js` and create `frontend/components/VolumeViewer.tsx` that fetches the NRRD volume from `volumeUrl(id)` via `vtkHttpDataSetReader`, builds a `vtkVolumeMapper` + `vtkVolume` pipeline, applies W:400 L:40 window/level defaults, and shows a loading indicator while fetching or an error message on failure.
     - _Requirements: 7.1, 7.5, 7.6, 7.7_
 
