@@ -65,3 +65,6 @@ ml/out/
 # backend LiveSource per-scan cache (assembled volumes, masks, findings)
 backend/cache/
 .hypothesis/
+
+# Provenance ledger + poll state shared by the sealer container and the API
+backend/data/

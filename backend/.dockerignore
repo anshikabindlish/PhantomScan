@@ -1,0 +1,11 @@
+# Keep secrets, local state and caches out of the sealer image.
+.env
+.env.*
+*.db
+data/
+cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+tests/

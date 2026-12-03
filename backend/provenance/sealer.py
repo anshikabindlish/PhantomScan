@@ -21,6 +21,11 @@ class Sealer:
         self._ledger = ledger
         self._signer = signer
 
+    @property
+    def ledger(self) -> Ledger:
+        """The backing ledger, so callers can test idempotency before sealing."""
+        return self._ledger
+
     def seal(self, instance) -> SealRecord:
         pixel_data, study_uid, series_uid, sop_uid, instance_number = extract_fields(instance)
         digest = compute_digest(pixel_data, study_uid, series_uid, sop_uid, instance_number)

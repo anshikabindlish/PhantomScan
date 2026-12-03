@@ -32,7 +32,7 @@ def _build_source(settings: Settings) -> ScanSource:
         username=settings.orthanc_username,
         password=settings.orthanc_password,
     )
-    ledger = SqliteLedger(settings.ledger_path)
+    ledger = SqliteLedger(str(settings.resolved_ledger_path))
     signer = _kms_signer(settings)
     sealer = Sealer(ledger, signer)
     return LiveSource(

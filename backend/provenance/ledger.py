@@ -6,6 +6,7 @@ Callers depend only on `Ledger`; no storage-specific types leak out
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from abc import ABC, abstractmethod
 
@@ -39,6 +40,9 @@ class SqliteLedger(Ledger):
     """SQLite ledger with sop_uid primary key and ON CONFLICT DO NOTHING."""
 
     def __init__(self, path: str = ":memory:") -> None:
+        if path != ":memory:":
+            # e.g. data/provenance_ledger.db: create data/ on first run.
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         self._conn = sqlite3.connect(path)
         self._conn.execute(
             """
