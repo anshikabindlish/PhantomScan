@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhantomScan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion site for a forensic medical tool: clinical, quiet, one alarming red
+   IDEA a radiology reading-room console: lightbox black, phosphor tissue, a scanner seal that breaks
+   PICTURE a live 3D lung built from voxels, the tampered region glowing inside it, slices that fail their signature
+   COLOUR reading-room black #05080c, bone ink #e8eef2, phosphor #8fd3ff, seal mint #3ee0a1, tamper red #ff3d47
+   TYPE Archivo 800 display + IBM Plex Sans text, Plex Mono for figures only
+   LAYOUT laptop: full-bleed 3D hero with title in its quiet corner, then a 3-column workspace; phone: title, 3D, controls stacked */
+:root{color-scheme:dark;--bg:#05080c;--bg2:#091018;--panel:#0c141c;--line:#1b2733;--ink:#e8eef2;--mute:#8d9daa;--ph:#8fd3ff;--ok:#3ee0a1;--bad:#ff3d47;--warn:#ffb547}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--ph)}
+h1,h2,h3{font-family:Archivo,"IBM Plex Sans",sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5.6vw,72px);font-weight:800}
+h2{font-size:clamp(30px,3.6vw,46px);font-weight:800}
+h3{font-size:20px;font-weight:700}
+p{margin:0}
+.num{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.band{padding-block:clamp(36px,5vw,80px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin-inline:auto}
+nav{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:12px max(5vw,16px);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font:800 19px Archivo,sans-serif;color:var(--ink);text-decoration:none;margin-right:auto}
+nav .links{display:flex;gap:18px;flex-wrap:wrap}
+nav .links a{color:var(--mute);text-decoration:none;font-size:15px}
+nav .links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px "IBM Plex Sans",sans-serif;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:#2f4252}
+.btn:focus-visible,.chip:focus-visible,.scan:focus-visible,input:focus-visible{outline:2px solid var(--ph);outline-offset:2px}
+.btn.hot{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hero{position:relative;min-height:min(92svh,860px);display:grid;overflow:hidden;background:radial-gradient(120% 90% at 70% 45%,#0d1b27 0%,var(--bg) 62%)}
+.hero .stage{position:absolute;inset:0}
+.hero .copy{position:relative;z-index:2;align-self:start;max-width:560px;padding:clamp(28px,6vw,84px) max(5vw,16px) 0;pointer-events:none}
+.hero .copy *{pointer-events:auto}
+.hero .copy p{margin-top:18px;font-size:18px;color:#c5d1da;max-width:46ch}
+.hero .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.verdict{position:absolute;z-index:2;right:max(5vw,16px);bottom:clamp(20px,4vw,48px);width:min(340px,calc(100% - 32px));background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid #3a1d22;border-radius:14px;padding:16px 18px;backdrop-filter:blur(6px)}
+.verdict .k{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--bad)}
+.verdict .big{font:800 34px Archivo,sans-serif;margin:6px 0 2px}
+.verdict small{color:var(--mute);font-size:14px}
+.dot{width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor;flex:none}
+.tag{position:absolute;left:0;top:0;transform:translate(-50%,-130%);white-space:nowrap;font-size:13px;font-weight:600;padding:4px 9px;border-radius:7px;background:rgba(5,8,12,.82);border:1px solid var(--line);pointer-events:none;transition:opacity .2s}
+.tag.bad{color:#ffc2c6;border-color:#5a2028}
+.tag.ok{color:#c9f7e5;border-color:#1d4a3b}
+.tag.warn{color:#ffe2b0;border-color:#5a4319}
+.stage canvas{display:block;width:100%;height:100%}
+.facts{background:var(--bg2);border-block:1px solid var(--line)}
+.facts .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:center}
+.facts p.lead{font-size:18px;color:#c5d1da;margin-top:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel)}
+.stat b{display:block;font:800 clamp(30px,3.4vw,42px) Archivo,sans-serif;letter-spacing:-.02em}
+.stat span{color:var(--mute);font-size:14px}
+.ws-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.ws-head p{color:var(--mute);max-width:60ch}
+.ws{display:grid;grid-template-columns:230px minmax(0,1fr) 320px;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.list{padding:10px;display:flex;flex-direction:column;gap:6px}
+.list h3,.ev h3{font-size:15px;color:var(--mute);font-family:"IBM Plex Sans",sans-serif;font-weight:600;letter-spacing:0;padding:6px 6px 4px}
+.scan{all:unset;box-sizing:border-box;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;padding:10px;border-radius:10px;cursor:pointer;border:1px solid transparent;min-height:44px}
+.scan:hover{background:#111c26}
+.scan[aria-pressed=true]{background:#132230;border-color:#24384a}
+.scan .dot{grid-row:span 2}
+.scan b{font-weight:600}
+.scan span{color:var(--mute);font-size:13px}
+.s-ok,.scan .s-ok{color:var(--ok)}.s-bad,.scan .s-bad{color:var(--bad)}.s-none,.scan .s-none{color:#9aa8b4}
+.sample{color:var(--mute);font-size:13px;padding:6px}
+.view{display:flex;flex-direction:column;overflow:hidden}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:10px;border-bottom:1px solid var(--line)}
+.chip{all:unset;box-sizing:border-box;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--line);color:var(--mute);font-weight:600;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{color:var(--bg);background:var(--ink);border-color:var(--ink)}
+.v3d{position:relative;height:clamp(360px,46vw,520px);background:radial-gradient(90% 80% at 50% 45%,#0e1c28,#070b10 70%);touch-action:pan-y;cursor:grab}
+.v3d:active{cursor:grabbing}
+.hint{position:absolute;left:12px;bottom:10px;color:var(--mute);font-size:13px;pointer-events:none}
+.modeline{padding:10px 14px;color:#c5d1da;font-size:15px;border-top:1px solid var(--line);min-height:48px}
+.lower{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:14px;padding:14px;border-top:1px solid var(--line)}
+.slicebox{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--line)}
+.slicebox canvas{position:absolute;inset:0;width:100%;height:100%}
+.scrub{display:flex;flex-direction:column;gap:10px;justify-content:center}
+.scrubrow{display:flex;align-items:center;gap:10px}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:44px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--track,#1b2733)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--track,#1b2733)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+.play{width:44px;height:44px;justify-content:center;padding:0}
+.sliceinfo{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.sliceinfo b{color:var(--ink)}
+.ev{padding:10px;display:flex;flex-direction:column;gap:10px}
+.box{border:1px solid var(--line);border-radius:12px;padding:14px;background:#0a1118}
+.box .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.box .title{font-weight:600}
+.pill{font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.seal-big{font:800 26px Archivo,sans-serif;margin:8px 0 4px;letter-spacing:-.02em}
+.box p{color:#b9c6d0;font-size:14px}
+.fig{position:relative;height:110px;margin-top:8px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.meter{height:10px;border-radius:5px;background:#16212b;margin:10px 0 6px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:5px}
+.report{font-size:14px;color:#c5d1da;white-space:pre-wrap}
+.how .wrap>h2{max-width:22ch}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:28px}
+.step{padding:20px}
+.step svg{width:100%;height:120px;display:block;margin-bottom:14px}
+.step p{color:#b9c6d0;margin-top:8px}
+.step .pill{display:inline-block;margin-top:12px}
+.honest{background:var(--bg2);border-block:1px solid var(--line)}
+.honest .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px)}
+.honest ul{margin:0;padding-left:20px;color:#c5d1da}
+.honest li{margin-bottom:10px}
+.close .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:center}
+.team{display:grid;gap:10px}
+.team div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0;flex-wrap:wrap}
+.team span{color:var(--mute)}
+footer{padding:24px max(5vw,16px);border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.tag.side{transform:translate(10px,-50%);font:500 12px "IBM Plex Mono",monospace}
+.hud{position:absolute;top:10px;left:10px;z-index:3;width:220px;max-height:calc(100% - 20px);overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(5,8,12,.86);border:1px solid var(--line);font-size:13px;display:none}
+.hud b{font-weight:600}
+.hud .r{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
+.hud .r span{color:var(--mute)}
+.hud .bars{margin-top:8px;display:grid;gap:3px}
+.hud .bar{display:grid;grid-template-columns:44px minmax(0,1fr) 46px;gap:6px;align-items:center;color:var(--mute);font:12px "IBM Plex Mono",monospace}
+.hud .bar i{display:block;height:6px;border-radius:3px}
+.hud .bar em{font-style:normal;text-align:right}
+.hud .ttl{font-weight:600;margin-bottom:4px}
+.seg{position:absolute;right:10px;bottom:10px;z-index:3;display:none;gap:4px;padding:4px;border-radius:12px;background:rgba(5,8,12,.86);border:1px solid var(--line);flex-wrap:wrap}
+.seg button{all:unset;box-sizing:border-box;min-height:36px;padding:0 11px;border-radius:8px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;display:inline-flex;align-items:center}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.golink:focus-visible{outline:2px solid var(--ph);outline-offset:2px}
+.v3d.in .hud{display:block}
+.v3d.in .seg{display:flex}
+.v3d.in .hint{display:none}
+.v3d.in{height:clamp(520px,54vw,600px)}
+.tools{position:absolute;top:10px;right:10px;z-index:3;display:flex;gap:4px;padding:4px;border-radius:12px;background:rgba(5,8,12,.86);border:1px solid var(--line)}
+.tools button{all:unset;box-sizing:border-box;min-height:34px;padding:0 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.tools button:hover,.seg button:hover{color:var(--ink)}
+.tools button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tools button:focus-visible{outline:2px solid var(--ph);outline-offset:2px}
+.v3d.narrow .tools{flex-direction:column}
+.cam{position:fixed;right:16px;bottom:16px;z-index:40;width:220px;padding:8px;border-radius:14px;background:rgba(5,8,12,.94);border:1px solid var(--line);font-size:12px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.cam[hidden],.toast[hidden]{display:none}
+.camv{position:relative;aspect-ratio:4/3;border-radius:9px;overflow:hidden;background:#000}
+.camv video,.camv canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cam b{display:block;margin:7px 2px 4px;font-size:14px}
+.cam ul{margin:0 0 6px;padding-left:18px;color:#b9c6d0;line-height:1.45}
+.cam .btn{min-height:36px;width:100%;justify-content:center;font-size:13px}
+.toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:41;width:min(460px,calc(100% - 32px));padding:12px 16px;border-radius:12px;background:#1a0f12;border:1px solid #5a2028;color:#ffd9dc;font-size:14px}
+.hud .h{color:var(--mute);font-size:12px;margin:9px 0 3px;padding-top:7px;border-top:1px solid var(--line)}
+.hud .k{display:flex;align-items:center;gap:7px;color:#c5d1da;font-size:12px;padding:1px 0}
+.hud .k i{flex:none;width:14px;height:9px;border-radius:2px}
+.hud svg{display:block;width:100%;height:44px}
+.v3d.narrow .hud{width:190px}
+.v3d.narrow .hud .opt,.v3d.narrow .hud .wide{display:none}
+.golink{all:unset;cursor:pointer;color:var(--bad);font-weight:600;margin-left:6px;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1100px){.ws{grid-template-columns:200px minmax(0,1fr)}.ev{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.ev h3{grid-column:1/-1}}
+@media(max-width:760px){.ws{grid-template-columns:minmax(0,1fr)}.list{flex-direction:row;overflow-x:auto}.list h3,.list .sample{display:none}.scan{flex:none;min-width:170px}.facts .wrap,.honest .wrap,.close .wrap{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:minmax(0,1fr)}nav .links{display:none}}
+@media(max-width:600px){.hud{width:auto;right:10px;padding:8px 10px}.hud .opt,.hud .sec,.hud .wide{display:none}.seg{left:10px;right:10px;justify-content:center;flex-wrap:nowrap}.seg button{padding:0 8px;font-size:12px}.v3d.in{height:460px}.hero{min-height:auto;grid-template-rows:auto 380px auto}.hero .stage{position:relative;grid-row:2}.hero .copy{grid-row:1}.verdict{position:relative;grid-row:3;right:auto;bottom:auto;margin:0 16px 24px}.lower{grid-template-columns:minmax(0,1fr)}.slicebox{max-width:320px;width:100%;margin-inline:auto}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav>
+  <a class="brand" href="#top" aria-label="PhantomScan home">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><g fill="none" stroke-width="2"><path d="M4 7h20" stroke="#8fd3ff"/><path d="M4 12h20" stroke="#8fd3ff"/><path d="M4 17h8M17 17h7" stroke="#ff3d47"/><path d="M4 22h20" stroke="#8fd3ff"/></g><circle cx="14.5" cy="17" r="2" fill="#ff3d47"/></svg>
+    PhantomScan
+  </a>
+  <div class="links"><a href="#workspace">Workspace</a><a href="#how">How it works</a><a href="#limits">Limits</a><a href="#team">Team</a></div>
+  <a class="btn hot" href="#workspace">Open a scan</a>
+</nav>
+
+<header class="hero" id="top">
+  <div class="stage" id="heroStage"></div>
+  <div class="copy">
+    <h1>A tumour that was never there.</h1>
+    <p>PhantomScan checks every CT slice against the signature the scanner gave it, then shows you in 3D which part of the lung was changed after the scan was taken.</p>
+    <div class="cta"><a class="btn hot" href="#workspace">Inspect a tampered scan</a><a class="btn" href="#how">How it works</a></div>
+  </div>
+  <aside class="verdict" aria-label="Hero scan verdict">
+    <div class="k"><span class="dot"></span>Seal broken on CT-0217</div>
+    <div class="big"><span id="heroCount" class="num">14 of 240</span></div>
+    <small id="heroWhere">slices changed after acquisition.</small>
+  </aside>
+</header>
+
+<section class="band facts">
+  <div class="wrap">
+    <div>
+      <h2>Malware can paint cancer into a scan.</h2>
+      <p class="lead">In 2019, researchers at Ben-Gurion University showed that a GAN running inside a hospital network can add or erase lung tumours in a CT, and the fakes fooled radiologists. A hospital's image archive has no way to tell. PhantomScan signs each slice at the scanner and checks it again before anyone reads it.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b class="num">100</b><span>tampered and clean CTs in the CT-GAN dataset we trained on</span></div>
+      <div class="stat"><b class="num">0.874</b><span>region-level AUC of our noise-fingerprint detector on held-out patients</span></div>
+      <div class="stat"><b class="num">1.00</b><span>separation of injected from real tumours on that test set</span></div>
+      <div class="stat"><b class="num">1 bit</b><span>changed in a slice is enough to break its seal</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="workspace">
+  <div class="wrap">
+    <div class="ws-head">
+      <h2>Workspace</h2>
+      <p>Pick a scan, then step through the evidence. Drag to orbit, scroll the slider to move through the volume.</p>
+    </div>
+    <div class="ws">
+      <div class="card list" id="scanList" role="group" aria-label="Scans"><h3>Scans</h3></div>
+      <div class="card view">
+        <div class="chips" role="group" aria-label="View mode">
+          <button class="chip" data-mode="overview" aria-pressed="false">Overview</button>
+          <button class="chip" data-mode="seal" aria-pressed="false">Seal</button>
+          <button class="chip" data-mode="physics" aria-pressed="false">Physics</button>
+          <button class="chip" data-mode="ai" aria-pressed="true">Tamper region</button>
+          <button class="chip" data-mode="dissect" aria-pressed="false">Inside the region</button>
+        </div>
+        <div class="v3d stage" id="wsStage"><span class="hint">Drag or swipe to orbit · pinch or wheel to zoom</span><div class="hud" id="hud" aria-live="polite"></div><div class="tools" id="tools" role="group" aria-label="Camera"><button data-v="spin" aria-pressed="false">Spin</button><button data-v="front">Front</button><button data-v="side">Side</button><button data-v="top">Top</button><button data-v="reset">Reset</button><button data-v="hands" aria-pressed="false">Hand control</button></div><div class="seg" id="seg" role="group" aria-label="Region layer"><button data-l="ct" aria-pressed="true">Slices</button><button data-l="res" aria-pressed="false">Noise residual</button><button data-l="vox" aria-pressed="false">Voxels</button><button data-l="mpr" aria-pressed="false">3 planes</button></div></div>
+        <div class="modeline" id="modeLine"></div>
+        <div class="lower">
+          <div class="slicebox"><canvas id="sliceCv" aria-label="Axial CT slice"></canvas></div>
+          <div class="scrub">
+            <div class="scrubrow">
+              <button class="btn play" id="playBtn" aria-label="Play through slices">▶</button>
+              <input type="range" id="sliceIn" min="0" max="239" value="100" aria-label="Slice">
+            </div>
+            <div class="sliceinfo" id="sliceInfo"></div>
+            <p id="sliceNote" style="font-size:15px;color:#c5d1da"></p>
+          </div>
+        </div>
+      </div>
+      <div class="card ev" id="evidence">
+        <h3>Evidence</h3>
+        <div class="box" id="sealBox"></div>
+        <div class="box" id="physBox"></div>
+        <div class="box" id="aiBox"></div>
+        <div class="box"><div class="row"><span class="title">Report</span></div><p class="report" id="reportTxt" style="margin-top:8px"></p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band how" id="how">
+  <div class="wrap">
+    <h2>Three checks, one of them proof.</h2>
+    <div class="steps">
+      <div class="card step">
+        <svg viewBox="0 0 300 120" aria-hidden="true"><g fill="none" stroke-width="2"><rect x="40" y="14" width="150" height="16" rx="3" stroke="#3ee0a1"/><rect x="40" y="38" width="150" height="16" rx="3" stroke="#3ee0a1"/><rect x="40" y="62" width="150" height="16" rx="3" stroke="#ff3d47" fill="rgba(255,61,71,.18)"/><rect x="40" y="86" width="150" height="16" rx="3" stroke="#3ee0a1"/></g><g font-size="12" font-family="IBM Plex Mono" fill="#8d9daa"><text x="204" y="26">sig ✓</text><text x="204" y="50">sig ✓</text><text x="204" y="74" fill="#ff3d47">sig ✗</text><text x="204" y="98">sig ✓</text></g></svg>
+        <h3>Seal</h3>
+        <p>The scanner hashes every slice and signs it with an AWS KMS key. Before a read, we re-hash and verify. Any changed pixel fails, and we know exactly which slices.</p>
+        <span class="pill s-ok">Definitive</span>
+      </div>
+      <div class="card step">
+        <svg viewBox="0 0 300 120" aria-hidden="true"><path id="noisePath" fill="none" stroke="#8fd3ff" stroke-width="1.6"/><rect x="128" y="10" width="54" height="100" fill="rgba(255,181,71,.12)" stroke="#ffb547" stroke-dasharray="4 4"/></svg>
+        <h3>Physics</h3>
+        <p>Real CT noise is grainy and continuous between neighbouring slices. Pasted-in tissue is too smooth or breaks that continuity, so its slices score high.</p>
+        <span class="pill" style="color:var(--warn)">Experimental</span>
+      </div>
+      <div class="card step">
+        <svg viewBox="0 0 300 120" aria-hidden="true"><g id="aiDots"></g><rect x="150" y="30" width="62" height="56" fill="none" stroke="#ff3d47" stroke-width="2"/></svg>
+        <h3>Tamper region</h3>
+        <p>A model reads the GAN's noise fingerprint (the scan minus its median-filtered self) and points to the cube of lung most likely to be fake.</p>
+        <span class="pill" style="color:var(--warn)">Experimental</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band honest" id="limits">
+  <div class="wrap">
+    <h2>The seal is proof. The rest are leads.</h2>
+    <ul>
+      <li>Only scans signed at the scanner get a definitive answer. Unsigned imports get physics and AI evidence, clearly marked as experimental.</li>
+      <li>The CT-GAN dataset has about 113 tampered locations in 100 scans, which is too little for a strong deep model. Our 3D CNN reached AUC 0.70; the noise-feature model reached 0.874.</li>
+      <li>Whole-scan AI checks can false-alarm; one clean test scan was flagged. That is why the region view shows a probability, not a verdict.</li>
+      <li>Research demo. Not for clinical use.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band close" id="team">
+  <div class="wrap">
+    <div>
+      <h2>Trust the scan before you trust the diagnosis.</h2>
+      <div class="cta" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><a class="btn hot" href="#workspace">Open the workspace</a><a class="btn" href="https://github.com/anshikabindlish/PhantomScan">Source on GitHub</a></div>
+    </div>
+    <div class="team">
+      <div><b>Anshika Bindlish</b><span>Seal, backend, DICOM server</span></div>
+      <div><b>Neel Mantri</b><span>Frontend and 3D viewer</span></div>
+      <div><b>Ishika Sharma</b><span>Forensics and ML</span></div>
+    </div>
+  </div>
+</section>
+<div class="cam" id="cam" hidden role="region" aria-label="Hand control">
+  <div class="camv"><video id="camVid" playsinline muted></video><canvas id="camCv"></canvas></div>
+  <b id="camLbl">Starting camera…</b>
+  <ul><li>Open hand, move: rotate</li><li>OK sign, move up or down: zoom in or out</li><li>Point, move up or down: step through slices</li><li>Fist, hold: go inside the region or back out</li></ul>
+  <button class="btn" id="camOff">Stop hand control</button>
+</div>
+<div class="toast" id="toast" hidden role="alert"></div>
+<footer><span>PhantomScan · built with Kiro for Kiroween 2026</span><span>Research demo. Not for clinical use.</span></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const N = 240;
+const T = window.THREE;
+const C = {ph:[0.56,0.83,1], ok:[0.24,0.88,0.63], bad:[1,0.24,0.28], warn:[1,0.71,0.28]};
+
+/* seeded random */
+let seed = 7;
+const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+/* ---------- anatomy ---------- */
+function lungEdge(x, y, z) {
+  const s = x < 0 ? -1 : 1, ax = Math.abs(x);
+  if (y > 0.98 || y < -1.1 || ax < 0.1) return -1;
+  const t = (y + 1) / 2;
+  const top = Math.max(0, (t - 0.12) / 0.88);
+  const w = Math.pow(Math.max(0, 1 - top ** 2.2), 0.62);
+  const cx = 0.46 + 0.1 * (1 - t);
+  const rx = (ax > cx ? (s > 0 ? 0.5 : 0.46) : 0.34) * w + 0.02, rz = 0.62 * w + 0.03;
+  const q = ((ax - cx) / rx) ** 2 + ((z + 0.05) / rz) ** 2;
+  let ymin = -0.95 + 0.2 * Math.max(0, 1 - ((ax - cx) ** 2 / 0.2 + z * z / 0.35)) - 0.12 * Math.max(0, -z) - 0.08 * Math.max(0, ax - cx - 0.2) / 0.3;
+  if (y < ymin || q >= 1) return -1;
+  if (s < 0 && (x + 0.14) ** 2 + 0.8 * (y + 0.5) ** 2 + (z - 0.25) ** 2 < 0.1) return -1;
+  return Math.min(1 - q, (y - ymin) * 2.5, (0.98 - y) * 3);
+}
+const yOf = k => 0.98 - 1.98 * k / (N - 1);
+const kOf = y => Math.max(0, Math.min(N - 1, Math.round((0.98 - y) / 1.98 * (N - 1))));
+
+const LUNG = (() => {
+  const pos = [], edge = [];
+  seed = 11;
+  let guard = 0;
+  while (pos.length < 26000 * 3 && guard++ < 400000) {
+    const x = rnd() * 2.1 - 1.05, y = rnd() * 2.1 - 1.1, z = rnd() * 1.5 - 0.75;
+    const e = lungEdge(x, y, z);
+    if (e <= 0) continue;
+    if (e > 0.14 && rnd() > 0.3) continue;
+    pos.push(x, y, z); edge.push(e);
+  }
+  return {pos: new Float32Array(pos), edge};
+})();
+
+const BRONCHI = (() => {
+  seed = 5;
+  const segs = [];
+  const V = (a, b, c) => new T.Vector3(a, b, c);
+  segs.push([V(0, 1.12, 0.05), V(0, 0.45, 0), 0.03]);
+  function grow(p0, dir, len, rad, depth) {
+    const p1 = p0.clone().addScaledVector(dir, len);
+    if (depth < 6 && lungEdge(p1.x, p1.y, p1.z) <= 0) return;
+    segs.push([p0, p1, rad]);
+    if (!depth) return;
+    for (let i = 0; i < 2; i++) {
+      const axis = V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize();
+      const nd = dir.clone().applyAxisAngle(axis, (0.35 + rnd() * 0.45) * (i ? 1 : -1)).normalize();
+      grow(p1, nd, len * (0.7 + rnd() * 0.12), rad * 0.72, depth - 1);
+    }
+  }
+  grow(V(0, 0.45, 0), V(0.75, -0.55, 0).normalize(), 0.3, 0.026, 6);
+  grow(V(0, 0.45, 0), V(-0.8, -0.5, 0).normalize(), 0.32, 0.026, 6);
+  return segs;
+})();
+
+/* ---------- scans ---------- */
+const SCANS = [
+  {id: 'CT-0217', name: 'Injected nodule', status: 'signed_tampered', real: [{p: [0.62, 0.24, 0.12], r: 0.06}], tamper: {kind: 'inject', p: [-0.52, -0.08, -0.08], r: 0.085}, ai: 0.91, falsePhys: 188, cands: [{p: [0.58, -0.5, 0.05], v: 0.31}, {p: [-0.45, 0.5, 0.1], v: 0.22}]},
+  {id: 'CT-0388', name: 'Removed nodule', status: 'signed_tampered', real: [], tamper: {kind: 'erase', p: [0.56, -0.36, 0.1], r: 0.08}, ai: 0.78, cands: [{p: [-0.55, 0.1, -0.2], v: 0.27}]},
+  {id: 'CT-0054', name: 'Clean scan', status: 'signed_ok', real: [{p: [-0.58, 0.32, 0.05], r: 0.055}], tamper: null, ai: 0.14, cands: [{p: [0.5, -0.3, 0.1], v: 0.14}]},
+  {id: 'CT-0611', name: 'Unsigned import', status: 'unsigned', real: [{p: [0.5, 0.02, -0.16], r: 0.05}], tamper: {kind: 'inject', p: [-0.6, -0.32, 0.12], r: 0.07}, ai: 0.64, cands: [{p: [0.55, 0.35, -0.1], v: 0.29}]}
+];
+SCANS.forEach((s, si) => {
+  seed = 100 + si * 17;
+  const tm = s.tamper;
+  const tk = tm ? [kOf(tm.p[1] + tm.r + 0.02), kOf(tm.p[1] - tm.r - 0.02)] : null;
+  s.sealSlices = [];
+  if (s.status === 'signed_tampered') for (let k = tk[0]; k <= tk[1]; k++) s.sealSlices.push(k);
+  s.phys = [];
+  for (let k = 0; k < N; k++) {
+    let v = 0.1 + rnd() * 0.14 + 0.05 * Math.sin(k / 9);
+    if (tm) { const c = (tk[0] + tk[1]) / 2, w = (tk[1] - tk[0]) / 2 + 2; v += (tm.kind === 'inject' ? 0.58 : 0.42) * Math.exp(-((k - c) ** 2) / (2 * w * w)); }
+    if (s.falsePhys) v += 0.42 * Math.exp(-((k - s.falsePhys) ** 2) / 6);
+    s.phys.push(Math.min(0.98, v));
+  }
+  s.suspicious = s.phys.map((v, k) => v > 0.5 ? k : -1).filter(k => k >= 0);
+  s.box = tm ? (() => {
+    const h = tm.r * 1.35, vx = x => Math.round((x + 1.5) / 3 * 511), vz = z => Math.round((z + 1) / 2 * 511);
+    return {i0: vx(tm.p[0] - h), i1: vx(tm.p[0] + h), j0: vz(tm.p[2] - h), j1: vz(tm.p[2] + h), k0: kOf(tm.p[1] + h), k1: kOf(tm.p[1] - h)};
+  })() : null;
+  s.focusK = tm ? Math.round((tk[0] + tk[1]) / 2) : kOf(s.real[0].p[1]);
+});
+const ranges = a => { const out = []; let st = null, pr = null; for (const k of a) { if (st === null) st = k; else if (k !== pr + 1) { out.push(st === pr ? `${st}` : `${st}–${pr}`); st = k; } pr = k; } if (st !== null) out.push(st === pr ? `${st}` : `${st}–${pr}`); return out.join(', '); };
+const lobe = p => p[0] < 0 ? (p[1] > 0.05 ? 'left upper lobe' : 'left lower lobe') : (p[1] > 0.25 ? 'right upper lobe' : p[1] > -0.15 ? 'right middle lobe' : 'right lower lobe');
+
+/* ---------- textures ---------- */
+function dotTex(inner) {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(inner, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new T.CanvasTexture(c);
+}
+
+/* ---------- synthetic CT values ---------- */
+function ctAt(s, x, y, z) {
+  let val = 0.02 + rnd() * 0.02;
+  const bq = (x / 1.42) ** 2 + (z / 0.92) ** 2;
+  if (bq >= 1) return val;
+  val = bq > 0.84 ? 0.3 : 0.44;
+  if (x ** 2 + (z + 0.72) ** 2 < 0.018) val = 0.95;
+  if ((x + 0.16) ** 2 + (z + 0.45) ** 2 < 0.011 && y < 0.6) val = 0.55;
+  const ang = Math.atan2(x / 1.42, z / 0.92), rr = Math.sqrt(bq);
+  if (rr > 0.86 && rr < 0.94 && Math.abs(Math.sin(ang * 9 + y * 6)) > 0.82 && Math.abs(x) > 0.25) val = 0.88;
+  if (lungEdge(x, y, z) > 0) {
+    val = 0.07;
+    const vn = Math.sin(x * 31 + y * 7) * Math.sin(z * 29 - y * 5) * Math.sin((x + z) * 17 + y * 11);
+    if (vn > 0.7) val = 0.3 + (vn - 0.7);
+  }
+  for (const n of s.real) if ((x - n.p[0]) ** 2 + (y - n.p[1]) ** 2 + (z - n.p[2]) ** 2 < n.r * n.r) val = 0.62;
+  let noise = (rnd() - 0.5) * 0.09;
+  const tm = s.tamper;
+  if (tm && (x - tm.p[0]) ** 2 + (y - tm.p[1]) ** 2 + (z - tm.p[2]) ** 2 < tm.r * tm.r) { val = tm.kind === 'inject' ? 0.64 : 0.07; noise *= 0.25; }
+  return val + noise;
+}
+const regionOf = s => s.tamper || (s.real[0] ? {kind: 'real', p: s.real[0].p, r: s.real[0].r} : null);
+const CROP = 88, VG = 14;
+function cropSlice(s, R, k) {
+  seed = 500 + k * 7;
+  const y = yOf(k), h = R.r * 1.6, n = CROP, ct = new Float32Array(n * n), res = new Float32Array(n * n);
+  for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) ct[v * n + u] = ctAt(s, R.p[0] - h + 2 * h * u / (n - 1), y, R.p[2] + h - 2 * h * v / (n - 1));
+  const inR = Math.sqrt(Math.max(0, R.r ** 2 - (R.p[1] - y) ** 2)), w = [];
+  let a = 0, a2 = 0, na = 0, b = 0, b2 = 0, nb = 0; const hin = [], hout = [];
+  for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) {
+    w.length = 0;
+    for (let dv = -1; dv <= 1; dv++) for (let du = -1; du <= 1; du++) w.push(ct[Math.min(n - 1, Math.max(0, v + dv)) * n + Math.min(n - 1, Math.max(0, u + du))]);
+    w.sort((p, q) => p - q);
+    const r = ct[v * n + u] - w[4]; res[v * n + u] = r;
+    const rr = Math.hypot((u / (n - 1) * 2 - 1) * h, (v / (n - 1) * 2 - 1) * h);
+    if (inR > 0.015 && rr < inR * 0.8) { a += r; a2 += r * r; na++; hin.push(r); }
+    else if (rr > R.r * 1.15 && rr < h) { b += r; b2 += r * r; nb++; if ((u + v) % 3 === 0) hout.push(r); }
+  }
+  const sd = (s1, s2, c) => Math.sqrt(Math.max(0, s2 / c - (s1 / c) ** 2));
+  return {ct, res, hin, hout, sIn: na > 6 ? sd(a, a2, na) : null, sOut: sd(b, b2, nb)};
+}
+function planeCrop(s, R, ax) {
+  seed = ax === 'co' ? 701 : 709;
+  const n = CROP, h = R.r * 1.6, out = new Float32Array(n * n);
+  for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) {
+    const y = R.p[1] + h - 2 * h * v / (n - 1), t = -h + 2 * h * u / (n - 1);
+    out[v * n + u] = ax === 'co' ? ctAt(s, R.p[0] + t, y, R.p[2]) : ctAt(s, R.p[0], y, R.p[2] - t);
+  }
+  return out;
+}
+function paint(cvs, data, res) {
+  const n = CROP, g = cvs.getContext('2d'), im = g.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) {
+    let r, gg, b;
+    if (res) {
+      const m = Math.min(1, Math.abs(data[i]) / 0.05);
+      if (m < 0.6) { const t = m / 0.6; r = 6 + t * 137; gg = 10 + t * 201; b = 18 + t * 237; } else { const t = (m - 0.6) / 0.4; r = 143 + t * 112; gg = 211 + t * 44; b = 255; }
+    } else { const v = Math.max(0, Math.min(1, data[i])) * 255; r = v * 0.94; gg = v * 0.97; b = v; }
+    im.data[i * 4] = r; im.data[i * 4 + 1] = gg; im.data[i * 4 + 2] = b; im.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+}
+
+/* ---------- 3D scene ---------- */
+class LungScene {
+  constructor(el, opt) {
+    this.el = el; this.opt = opt; this.mode = opt.mode; this.k = 120; this.labels = [];
+    this.r = new T.WebGLRenderer({antialias: true, alpha: true});
+    this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+    el.prepend(this.r.domElement);
+    this.scene = new T.Scene();
+    this.cam = new T.PerspectiveCamera(34, 1, 0.1, 50);
+    this.view = {theta: 0.55, phi: 1.36, rad: opt.rad || 4.6, target: new T.Vector3(0, 0, 0)};
+    this.goal = {rad: this.view.rad, phi: this.view.phi, theta: this.view.theta, target: new T.Vector3(0, 0, 0)}; this.spin = false;
+    this.ex = 0; this.layer = 'ct'; this.slabs = []; this.hot = 0;
+    this.root = new T.Group(); this.scene.add(this.root);
+    this.build();
+    this.bind();
+    new ResizeObserver(() => this.resize()).observe(el);
+    new IntersectionObserver(es => { this.visible = es[0].isIntersecting; }).observe(el);
+    this.resize();
+    this.t0 = performance.now();
+    const loop = () => { requestAnimationFrame(loop); if (this.visible) this.frame(); };
+    loop();
+  }
+  build() {
+    const add = o => (this.root.add(o), o);
+    const n = LUNG.pos.length / 3;
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(LUNG.pos, 3));
+    this.col = new Float32Array(n * 3); this.base = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const f = 1 - Math.min(1, LUNG.edge[i] / 0.14);
+      const b = 0.2 + 0.55 * f;
+      this.base[i * 3] = C.ph[0] * b * 0.8; this.base[i * 3 + 1] = C.ph[1] * b; this.base[i * 3 + 2] = C.ph[2] * b;
+    }
+    this.col.set(this.base);
+    g.setAttribute('color', new T.BufferAttribute(this.col, 3));
+    this.pts = add(new T.Points(g, new T.PointsMaterial({size: 0.03, map: dotTex(0.3), vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending})));
+    /* bronchi */
+    const bm = new T.MeshBasicMaterial({color: 0x7cc8ff, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false});
+    this.bronchi = new T.Group(); add(this.bronchi);
+    for (const [a, b, rad] of BRONCHI) {
+      const len = a.distanceTo(b), m = new T.Mesh(new T.CylinderGeometry(rad * 0.75, rad, len, 8, 1, true), bm);
+      m.position.copy(a).add(b).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+      this.bronchi.add(m);
+    }
+    /* holographic lung shells: a deformed sphere pushed out to the lung boundary */
+    const shellMat = () => new T.ShaderMaterial({
+      uniforms: {c: {value: new T.Color(0x8fd3ff)}, a: {value: 0.7}},
+      vertexShader: 'varying float f;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);f=1.-abs(dot(n,normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}',
+      fragmentShader: 'uniform vec3 c;uniform float a;varying float f;void main(){gl_FragColor=vec4(c*(0.25+pow(f,2.6)*1.6),(0.03+pow(f,3.)*0.9)*a);}',
+      transparent: true, blending: T.AdditiveBlending, depthWrite: false
+    });
+    this.shells = [-1, 1].map(sg => {
+      const geo = new T.SphereGeometry(1, 80, 60), P = geo.attributes.position, c = new T.Vector3(sg * 0.5, -0.12, -0.05), d = new T.Vector3();
+      for (let i = 0; i < P.count; i++) {
+        d.set(P.getX(i), P.getY(i), P.getZ(i)).normalize();
+        let t = 0.02; while (t < 1.6 && lungEdge(c.x + d.x * t, c.y + d.y * t, c.z + d.z * t) > 0) t += 0.006;
+        P.setXYZ(i, c.x + d.x * t, c.y + d.y * t, c.z + d.z * t);
+      }
+      geo.computeVertexNormals();
+      return add(new T.Mesh(geo, shellMat()));
+    });
+    /* floor ring, like a hologram base */
+    const ring = new T.PolarGridHelper(1.7, 24, 6, 96, 0x8fd3ff, 0x8fd3ff);
+    ring.material.transparent = true; ring.material.opacity = 0.08; ring.position.y = -1.18; add(ring);
+    /* heat cloud + candidate regions */
+    this.cloud = add(new T.Points(new T.BufferGeometry(), new T.PointsMaterial({size: 0.045, map: dotTex(0.2), vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending})));
+    this.cand = add(new T.Group());
+    /* inside-the-region: pulled-apart slices and anomaly voxels */
+    this.dis = add(new T.Group());
+    this.vox = add(new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({emissive: 0x220806}), VG ** 3));
+    this.scene.add(new T.HemisphereLight(0xdff3ff, 0x1a0a08, 0.9)); const dl = new T.DirectionalLight(0xffffff, 0.8); dl.position.set(1, 2, 1.5); this.scene.add(dl);
+    const z0 = new T.Matrix4().makeScale(1e-4, 1e-4, 1e-4), c0 = new T.Color(0, 0, 0);
+    for (let i = 0; i < VG ** 3; i++) { this.vox.setMatrixAt(i, z0); this.vox.setColorAt(i, c0); }
+    this.vox.visible = false;
+    this.mpr = add(new T.Group()); this.mpr.visible = false;
+    /* ribs + spine */
+    const lm = new T.LineBasicMaterial({color: 0x8fd3ff, transparent: true, opacity: 0.1});
+    for (let i = 0; i < 11; i++) {
+      const y = 0.88 - i * 0.17, sc = 0.82 + 0.18 * Math.min(1, i / 4), pts = [];
+      for (let a = 0.35; a <= Math.PI * 2 - 0.35; a += 0.08) { const x = Math.sin(a) * 1.22 * sc, z = -Math.cos(a) * 0.86; pts.push(new T.Vector3(x, y - 0.14 * (z / 0.86 + 1) / 2, z)); }
+      add(new T.Line(new T.BufferGeometry().setFromPoints(pts), lm));
+    }
+    for (let i = 0; i < 16; i++) {
+      const v = new T.Mesh(new T.BoxGeometry(0.12, 0.07, 0.1), new T.MeshBasicMaterial({color: 0x8fd3ff, transparent: true, opacity: 0.05, depthWrite: false}));
+      v.position.set(0, 0.95 - i * 0.125, -0.86); add(v);
+    }
+    /* slice stack for seal mode */
+    this.frames = new T.Group(); add(this.frames);
+    for (let i = 0; i < 48; i++) {
+      const y = yOf(i * 5 + 2);
+      const fill = new T.Mesh(new T.PlaneGeometry(2.3, 1.55), new T.MeshBasicMaterial({color: 0x3ee0a1, transparent: true, opacity: 0.02, side: T.DoubleSide, depthWrite: false}));
+      fill.rotation.x = -Math.PI / 2; fill.position.y = y;
+      const edge = new T.LineSegments(new T.EdgesGeometry(fill.geometry), new T.LineBasicMaterial({color: 0x3ee0a1, transparent: true, opacity: 0.25}));
+      fill.add(edge); fill.userData = {k0: i * 5, k1: i * 5 + 4, edge};
+      this.frames.add(fill);
+    }
+    /* moving slice plane */
+    this.plane = new T.Mesh(new T.PlaneGeometry(2.3, 1.5), new T.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.05, side: T.DoubleSide, depthWrite: false}));
+    this.plane.rotation.x = -Math.PI / 2; add(this.plane);
+    this.planeEdge = new T.LineSegments(new T.EdgesGeometry(this.plane.geometry), new T.LineBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.6}));
+    this.plane.add(this.planeEdge);
+    /* nodules, box, halo */
+    this.nod = new T.Group(); add(this.nod);
+    this.halo = new T.Sprite(new T.SpriteMaterial({map: dotTex(0.15), color: 0xff3d47, transparent: true, blending: T.AdditiveBlending, depthWrite: false}));
+    this.boxLine = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1, 1, 1)), new T.LineBasicMaterial({color: 0xff3d47}));
+    add(this.halo); add(this.boxLine);
+  }
+  tag(cls, text, p, modes, layers) {
+    const d = document.createElement('div'); d.className = 'tag ' + cls; d.textContent = text; this.el.appendChild(d);
+    const isObj = !!(p && p.isObject3D);
+    this.labels.push({d, p: isObj ? null : new T.Vector3(...p), obj: isObj ? p : null, modes, layers});
+  }
+  setScan(s) {
+    this.s = s;
+    this.nod.clear(); this.labels.forEach(l => l.d.remove()); this.labels = [];
+    for (const n of s.real) {
+      const m = new T.Mesh(new T.SphereGeometry(n.r, 24, 16), new T.MeshBasicMaterial({color: 0xe4eef4, transparent: true, opacity: 0.92}));
+      m.position.set(...n.p); this.nod.add(m);
+      if (this.opt.labels && this.opt.interactive) this.tag('ok', 'Real nodule · untouched', n.p);
+    }
+    const tm = s.tamper;
+    this.halo.visible = this.boxLine.visible = !!tm;
+    if (tm) {
+      if (tm.kind === 'inject') {
+        this.inj = new T.Mesh(new T.SphereGeometry(tm.r, 28, 18), new T.MeshBasicMaterial({color: 0xff6a72}));
+        this.inj.position.set(...tm.p); this.nod.add(this.inj);
+      } else {
+        this.inj = new T.Mesh(new T.SphereGeometry(tm.r, 14, 10), new T.MeshBasicMaterial({color: 0xffb547, wireframe: true, transparent: true, opacity: 0.7}));
+        this.inj.position.set(...tm.p); this.nod.add(this.inj);
+      }
+      this.halo.position.set(...tm.p); this.halo.scale.setScalar(tm.r * 7);
+      this.halo.material.color.set(tm.kind === 'inject' ? 0xff3d47 : 0xffb547);
+      const h = tm.r * 2.7; this.boxLine.position.set(...tm.p); this.boxLine.scale.set(h, h, h);
+      const word = s.status === 'unsigned' ? 'Suspected insert' : tm.kind === 'inject' ? 'Injected nodule' : 'Nodule erased here';
+      if (this.opt.labels) this.tag(tm.kind === 'inject' ? 'bad' : 'warn', `${word} · AI ${s.ai.toFixed(2)}`, [tm.p[0], tm.p[1] + tm.r * 1.4, tm.p[2]]);
+    } else this.inj = null;
+    /* volumetric probability cloud around the most likely edited region */
+    if (tm) {
+      const n2 = 2600, pos = new Float32Array(n2 * 3), col = new Float32Array(n2 * 3); seed = 77;
+      const gs = () => { let u = 0; for (let j = 0; j < 4; j++) u += rnd(); return (u - 2) * 0.9; };
+      for (let i = 0; i < n2; i++) {
+        const x = gs() * tm.r * 1.6, y = gs() * tm.r * 1.6, z = gs() * tm.r * 1.6, d = Math.sqrt(x * x + y * y + z * z) / (tm.r * 2.6);
+        pos.set([tm.p[0] + x, tm.p[1] + y, tm.p[2] + z], i * 3);
+        const a = Math.min(1, d), cc = C.bad.map((v, j) => (v * (1 - a) + C.warn[j] * a) * (0.55 - 0.3 * a));
+        col.set(cc, i * 3);
+      }
+      this.cloud.geometry.dispose(); this.cloud.geometry = new T.BufferGeometry();
+      this.cloud.geometry.setAttribute('position', new T.BufferAttribute(pos, 3));
+      this.cloud.geometry.setAttribute('color', new T.BufferAttribute(col, 3));
+    }
+    this.cand.clear();
+    for (const c of s.cands || []) {
+      const sp = new T.Sprite(new T.SpriteMaterial({map: dotTex(0.2), color: 0xffb547, transparent: true, opacity: 0.25 + c.v, blending: T.AdditiveBlending, depthWrite: false}));
+      sp.position.set(...c.p); sp.scale.setScalar(0.18 + c.v * 0.5); this.cand.add(sp);
+      if (this.opt.interactive) this.tag('warn', `Possible · ${c.v.toFixed(2)}`, c.p, ['ai']);
+    }
+    this.buildDissect(s);
+    if (!tm && this.R) { this.boxLine.position.set(...this.R.p); this.boxLine.scale.setScalar(this.R.r * 2.7); }
+    /* tamper probability per voxel point */
+    const n = LUNG.pos.length / 3; this.heat = new Float32Array(n);
+    if (tm) {
+      const sg = tm.r * 2.2;
+      for (let i = 0; i < n; i++) {
+        const dx = LUNG.pos[i * 3] - tm.p[0], dy = LUNG.pos[i * 3 + 1] - tm.p[1], dz = LUNG.pos[i * 3 + 2] - tm.p[2];
+        this.heat[i] = Math.exp(-(dx * dx + dy * dy + dz * dz) / (2 * sg * sg)) * (0.6 + 0.4 * s.ai);
+      }
+    }
+    this.frames.children.forEach(f => {
+      const hit = s.sealSlices.some(k => k >= f.userData.k0 && k <= f.userData.k1);
+      const c = s.status === 'unsigned' ? 0x55626e : hit ? 0xff3d47 : 0x3ee0a1;
+      f.material.color.set(c); f.userData.edge.material.color.set(c);
+      f.userData.hit = hit;
+    });
+    this.applyMode();
+  }
+  buildDissect(s) {
+    this.dis.children.slice().forEach(m => { m.material.map.dispose(); m.material.dispose(); m.geometry.dispose(); });
+    this.dis.clear(); this.slabs = []; this.hot = 0; this.mpr.clear(); this.mprK = -1; this.s = s;
+    const R = regionOf(s); this.R = R; if (!R) return;
+    const h = R.r * 1.35, kt = kOf(R.p[1] + h), kb = kOf(R.p[1] - h), size = R.r * 3.2;
+    this.dis.position.set(R.p[0], 0, R.p[2]);
+    for (let i = 0; i < 7; i++) {
+      const k = Math.round(kt + (kb - kt) * i / 6), cr = cropSlice(s, R, k);
+      const cvs = document.createElement('canvas'); cvs.width = cvs.height = CROP;
+      const tex = new T.CanvasTexture(cvs);
+      const m = new T.Mesh(new T.PlaneGeometry(size, size), new T.MeshBasicMaterial({map: tex, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false}));
+      m.rotation.x = -Math.PI / 2;
+      const hit = s.sealSlices.includes(k), ec = s.status === 'unsigned' ? 0x8d9daa : hit ? 0xff3d47 : 0x3ee0a1;
+      const edge = new T.LineSegments(new T.EdgesGeometry(m.geometry), new T.LineBasicMaterial({color: ec, transparent: true, opacity: 0}));
+      m.add(edge);
+      const anchor = new T.Object3D(); anchor.position.set(size / 2, 0, 0); m.add(anchor);
+      m.userData = {k, cr, cvs, tex, base: yOf(k), i, edge, ec};
+      this.dis.add(m); this.slabs.push(m);
+      if (this.opt.interactive) this.tag('side ' + (s.status === 'unsigned' ? '' : hit ? 'bad' : 'ok'), `k ${k} ${s.status === 'unsigned' ? '·' : hit ? '✗' : '✓'}${cr.sIn != null ? ` σ ${Math.round(cr.sIn * 1000)}` : ''}`, anchor, ['dissect'], ['ct', 'res']);
+    }
+    this.paintSlabs();
+    const side = R.r * 2.7, cell = side / VG, M = new T.Matrix4(), col = new T.Color(); seed = 900; let idx = 0;
+    for (let a = 0; a < VG; a++) for (let b = 0; b < VG; b++) for (let c = 0; c < VG; c++) {
+      const x = -side / 2 + (a + 0.5) * cell, y = -side / 2 + (b + 0.5) * cell, z = -side / 2 + (c + 0.5) * cell, d = Math.sqrt(x * x + y * y + z * z) / R.r;
+      const v = R.kind === 'real' ? 0.08 + rnd() * 0.22 : Math.exp(-d * d / 1.6) * (0.45 + 0.5 * s.ai) + (rnd() - 0.5) * 0.16;
+      const on = v > 0.32 && y <= cell * 0.6, sc = on ? cell * Math.min(0.82, 0.4 + v * 0.45) : 1e-4;
+      M.makeScale(sc, sc, sc).setPosition(R.p[0] + x, R.p[1] + y, R.p[2] + z);
+      this.vox.setMatrixAt(idx, M);
+      const t = Math.max(0, Math.min(1, (v - 0.32) / 0.5));
+      col.setRGB(...C.warn.map((w, j) => w * (1 - t) + C.bad[j] * t));
+      this.vox.setColorAt(idx++, col); if (on) this.hot++;
+    }
+    this.vox.instanceMatrix.needsUpdate = true; this.vox.instanceColor.needsUpdate = true;
+    if (this.opt.interactive) this.tag('warn side', `80³ voxels ≈ 56 mm · ${this.hot} hot`, [R.p[0] + R.r * 1.4, R.p[1], R.p[2]], ['dissect'], ['vox']);
+    /* three orthogonal planes (MPR) */
+    const sz = R.r * 3.2;
+    const mk = (rx, ry, col, name) => {
+      const c = document.createElement('canvas'); c.width = c.height = CROP; const t = new T.CanvasTexture(c);
+      const m = new T.Mesh(new T.PlaneGeometry(sz, sz), new T.MeshBasicMaterial({map: t, side: T.DoubleSide, transparent: true, opacity: 0.93, depthWrite: false}));
+      m.rotation.set(rx, ry, 0); m.position.set(...R.p);
+      m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry), new T.LineBasicMaterial({color: col})));
+      const an = new T.Object3D(); an.position.set(sz / 2, sz / 2, 0); m.add(an);
+      if (this.opt.interactive) this.tag('side', name, an, ['dissect'], ['mpr']);
+      m.userData = {c, t}; this.mpr.add(m); return m;
+    };
+    this.mAx = mk(-Math.PI / 2, 0, 0xffffff, 'Axial · follows slider');
+    this.mCo = mk(0, 0, 0x8fd3ff, 'Coronal · front');
+    this.mSa = mk(0, Math.PI / 2, 0x3ee0a1, 'Sagittal · side');
+    this.coImg = planeCrop(s, R, 'co'); this.saImg = planeCrop(s, R, 'sa'); this.mprCache = new Map();
+  }
+  paintMpr(k) {
+    if (k === this.mprK || !this.R) return; this.mprK = k;
+    const R = this.R, h = R.r * 1.6, y = Math.max(R.p[1] - h, Math.min(R.p[1] + h, yOf(k)));
+    let cr = this.mprCache.get(k); if (!cr) { cr = cropSlice(this.s, R, k); this.mprCache.set(k, cr); }
+    paint(this.mAx.userData.c, cr.ct, false); this.mAx.userData.t.needsUpdate = true; this.mAx.position.y = y;
+    const row = (R.p[1] + h - y) / (2 * h) * (CROP - 1);
+    for (const [m, img] of [[this.mCo, this.coImg], [this.mSa, this.saImg]]) {
+      paint(m.userData.c, img, false);
+      const g = m.userData.c.getContext('2d'); g.strokeStyle = '#ffd34d'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, row); g.lineTo(CROP, row); g.stroke();
+      m.userData.t.needsUpdate = true;
+    }
+  }
+  paintSlabs() { for (const m of this.slabs) { paint(m.userData.cvs, this.layer === 'res' ? m.userData.cr.res : m.userData.cr.ct, this.layer === 'res'); m.userData.tex.needsUpdate = true; } }
+  setLayer(l) { this.layer = l; this.paintSlabs(); if (this.mode === 'dissect') this.applyMode(); }
+  setMode(m) { this.mode = m; this.applyMode(); }
+  camView(v) {
+    if (v === 'spin') { this.spin = !this.spin; this.touched = 0; return this.spin; }
+    const g = this.goal, base = Math.round(this.view.theta / (Math.PI * 2)) * Math.PI * 2;
+    if (v === 'front') { g.theta = base; g.phi = 1.45; }
+    if (v === 'side') { g.theta = base + Math.PI / 2; g.phi = 1.45; }
+    if (v === 'top') { g.phi = 0.14; }
+    if (v === 'reset') { this.spin = false; g.theta = base + 0.55; this.applyMode(); }
+    this.touched = performance.now();
+    return this.spin;
+  }
+  applyMode() {
+    const m = this.mode, s = this.s; if (!s) return;
+    const heatOn = m === 'ai' || m === 'hero', n = this.heat.length;
+    for (let i = 0; i < n; i++) {
+      const h = heatOn ? this.heat[i] : 0, a = Math.min(1, h * 1.6), b = Math.max(0, h * 2 - 0.6);
+      const dim = m === 'seal' ? 0.45 : m === 'dissect' ? 0.2 : 1;
+      for (let c = 0; c < 3; c++) {
+        let v = this.base[i * 3 + c] * dim;
+        v = v * (1 - a) + C.warn[c] * a * 0.75;
+        v = v * (1 - b) + C.bad[c] * b * 0.95;
+        this.col[i * 3 + c] = v;
+      }
+    }
+    this.pts.geometry.attributes.color.needsUpdate = true;
+    this.frames.visible = m === 'seal';
+    this.frames.children.forEach(f => { f.material.opacity = f.userData.hit ? 0.3 : 0.025; f.userData.edge.material.opacity = f.userData.hit ? 0.9 : 0.22; });
+    this.plane.visible = m !== 'seal' && m !== 'dissect';
+    this.nod.visible = m !== 'dissect';
+    this.boxLine.visible = (!!s.tamper && (m === 'ai' || m === 'hero')) || (m === 'dissect' && !!this.R);
+    this.halo.visible = !!s.tamper && m !== 'seal' && m !== 'dissect';
+    this.bronchi.visible = m !== 'seal' && m !== 'dissect';
+    const focus = m === 'ai' && s.tamper, inside = m === 'dissect' && this.R;
+    this.goal.target.set(...(inside ? this.R.p : focus ? s.tamper.p : [0, 0, 0]));
+    if (inside && this.w < 600) this.goal.target.y += 0.1;
+    this.goal.rad = inside ? (this.layer === 'vox' ? 1.15 : this.layer === 'mpr' ? 1.3 : this.w < 640 ? 1.8 : 2.05) * (this.w < 600 ? 1.3 : 1) : focus ? 3.1 : this.opt.rad || 4.6;
+    this.goal.phi = inside ? 1.02 : 1.36;
+    this.shells.forEach(sh => { sh.material.uniforms.a.value = m === 'seal' ? 0.3 : m === 'dissect' ? 0.14 : 0.7; });
+    this.el.classList.toggle('in', m === 'dissect');
+    this.cloud.visible = heatOn && !!s.tamper; this.cand.visible = heatOn;
+    if (focus) this.goal.theta = Math.atan2(s.tamper.p[0], 0.9) * 0.9;
+  }
+  setSlice(k) { this.k = k; }
+  bind() {
+    if (!this.opt.interactive) return;
+    let drag = null;
+    this.el.addEventListener('pointerdown', e => { if (e.target.closest('.seg,.hud,.tools')) return; drag = {x: e.clientX, y: e.clientY}; this.el.setPointerCapture(e.pointerId); });
+    this.el.addEventListener('pointermove', e => {
+      if (!drag) return;
+      this.goal.theta = this.view.theta -= (e.clientX - drag.x) * 0.008; this.view.phi = this.goal.phi = Math.max(0.35, Math.min(2.8, this.view.phi - (e.clientY - drag.y) * 0.006));
+      drag = {x: e.clientX, y: e.clientY}; this.touched = performance.now();
+    });
+    this.el.addEventListener('pointerup', () => drag = null);
+    this.el.addEventListener('wheel', e => {
+      if (e.target.closest('.hud')) return;
+      e.preventDefault();
+      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 0.6) { this.goal.theta = this.view.theta -= e.deltaX * 0.006; this.touched = performance.now(); return; }
+      if (!e.ctrlKey && e.shiftKey) { this.goal.phi = this.view.phi = Math.max(0.12, Math.min(2.8, this.view.phi - e.deltaY * 0.004)); return; }
+      this.goal.rad = Math.max(0.8, Math.min(7, this.goal.rad * (1 + e.deltaY * (e.ctrlKey ? 0.01 : 0.001))));
+    }, {passive: false});
+  }
+  resize() {
+    const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return;
+    this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
+    this.r.domElement.style.width = '100%'; this.r.domElement.style.height = '100%';
+    this.w = w; this.h = h; this.el.classList.toggle('narrow', w < 640);
+  }
+  frame() {
+    const t = (performance.now() - this.t0) / 1000, v = this.view, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if ((this.opt.auto || this.spin) && !reduce && !(this.touched && performance.now() - this.touched < 4000)) this.goal.theta += this.spin ? 0.006 : 0.0025;
+    v.theta += (this.goal.theta - v.theta) * 0.08;
+    v.rad += (this.goal.rad - v.rad) * 0.06; v.target.lerp(this.goal.target, 0.06); v.phi += (this.goal.phi - v.phi) * 0.06;
+    this.ex += ((this.mode === 'dissect' ? 1 : 0) - this.ex) * 0.07;
+    this.dis.visible = this.ex > 0.01 && this.layer !== 'vox' && this.layer !== 'mpr';
+    this.mpr.visible = this.mode === 'dissect' && this.layer === 'mpr' && this.ex > 0.3;
+    if (this.mpr.visible) this.paintMpr(this.k);
+    this.vox.visible = this.mode === 'dissect' && this.layer === 'vox';
+    if (this.R && this.slabs.length) {
+      let best = null, bd = 1e9;
+      for (const m of this.slabs) { const dd = Math.abs(m.userData.k - this.k); if (dd < bd) { bd = dd; best = m; } }
+      if (bd > 6) best = null;
+      for (const m of this.slabs) {
+        const u = m.userData, sel = m === best;
+        m.position.y = u.base * (1 - this.ex) + (this.R.p[1] + (3 - u.i) * 0.155) * this.ex;
+        m.position.x += ((sel ? 0.14 : 0) * this.ex - m.position.x) * 0.15;
+        m.material.opacity = this.ex * (sel ? 1 : 0.8);
+        u.edge.material.opacity = this.ex;
+        u.edge.material.color.set(sel ? 0xffffff : u.ec);
+      }
+    }
+    if (this.opt.offsetX) this.root.position.x = this.w > 760 ? this.opt.offsetX : 0;
+    this.cam.position.set(v.target.x + v.rad * Math.sin(v.phi) * Math.sin(v.theta), v.target.y + v.rad * Math.cos(v.phi), v.target.z + v.rad * Math.sin(v.phi) * Math.cos(v.theta));
+    this.cam.lookAt(v.target);
+    const shift = this.mode === 'dissect' ? (this.w < 500 ? 22 : this.w < 640 ? 60 : 120) * this.ex : 0;
+    if (shift > 0.5) this.cam.setViewOffset(this.w, this.h, -shift, 0, this.w, this.h); else if (this.cam.view && this.cam.view.enabled) this.cam.clearViewOffset();
+    if (this.opt.sweep && !reduce) this.k = Math.round((Math.sin(t * 0.45) * 0.5 + 0.5) * (N - 1));
+    this.plane.position.y = yOf(this.k);
+    const s = this.s, hot = s && (s.sealSlices.includes(this.k) || (s.status === 'unsigned' && s.suspicious.includes(this.k)));
+    this.planeEdge.material.color.set(hot ? 0xff3d47 : 0xffffff);
+    this.plane.material.color.set(hot ? 0xff3d47 : 0xffffff);
+    this.plane.material.opacity = hot ? 0.07 : 0.035;
+    this.planeEdge.material.opacity = this.mode === 'ai' ? 0.35 : 0.6;
+    if (this.inj && s.tamper.kind === 'inject' && !reduce) this.inj.scale.setScalar(1 + Math.sin(t * 3) * 0.06);
+    if (this.halo.visible) this.halo.material.opacity = 0.55 + Math.sin(t * 2.4) * 0.25;
+    this.r.render(this.scene, this.cam);
+    for (const l of this.labels) {
+      const p = (l.obj ? l.obj.getWorldPosition(new T.Vector3()) : l.p.clone().add(this.root.position)).project(this.cam);
+      const show = l.modes ? l.modes.includes(this.mode) && (!l.layers || l.layers.includes(this.layer)) && (this.mode !== 'dissect' || this.ex > 0.85) : this.mode !== 'seal' && this.mode !== 'dissect';
+      l.d.style.opacity = p.z < 1 && show ? 1 : 0;
+      l.d.style.left = ((p.x + 1) / 2 * this.w) + 'px'; l.d.style.top = ((1 - p.y) / 2 * this.h) + 'px';
+    }
+    if (this.onFrame) this.onFrame(this.k);
+  }
+}
+
+/* ---------- 2D axial slice ---------- */
+const cv = document.getElementById('sliceCv'), RES = 176;
+const img = new ImageData(RES, RES);
+function drawSlice(s, k) {
+  const y = yOf(k), d = img.data; seed = 3 + k;
+  const tm = s.tamper, inBand = r => r && Math.abs(r.p[1] - y) < r.r;
+  for (let v = 0; v < RES; v++) for (let u = 0; u < RES; u++) {
+    const x = (u / RES) * 3 - 1.5, z = 1 - (v / RES) * 2;
+    const val = ctAt(s, x, y, z);
+    const g = Math.max(0, Math.min(1, val)) * 255, i = (v * RES + u) * 4;
+    d[i] = g * 0.94; d[i + 1] = g * 0.97; d[i + 2] = g; d[i + 3] = 255;
+  }
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const off = drawSlice.off || (drawSlice.off = document.createElement('canvas')); off.width = off.height = RES;
+  off.getContext('2d').putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.drawImage(off, 0, 0, W, H);
+  const px = x => (x + 1.5) / 3 * W, pz = z => (1 - z) / 2 * H;
+  const sealHit = s.sealSlices.includes(k);
+  if (sealHit) { g.strokeStyle = '#ff3d47'; g.lineWidth = 3; g.strokeRect(1.5, 1.5, W - 3, H - 3); }
+  if (tm && inBand(tm)) {
+    const rr = Math.sqrt(Math.max(0, tm.r ** 2 - (tm.p[1] - y) ** 2)), h = tm.r * 1.35;
+    g.strokeStyle = tm.kind === 'inject' ? '#ff3d47' : '#ffb547'; g.lineWidth = 2;
+    if (tm.kind === 'erase') { g.setLineDash([4, 4]); g.beginPath(); g.arc(px(tm.p[0]), pz(tm.p[2]), Math.max(4, rr / 3 * W), 0, 7); g.stroke(); g.setLineDash([]); }
+    g.strokeRect(px(tm.p[0] - h), pz(tm.p[2] + h), h / 1.5 * W, h * H);
+  }
+  g.font = '600 12px "IBM Plex Mono",monospace'; g.fillStyle = 'rgba(232,238,242,.85)';
+  g.fillText(`axial ${k}`, 8, 18);
+}
+
+/* ---------- workspace UI ---------- */
+const $ = id => document.getElementById(id);
+const statusInfo = {signed_ok: ['s-ok', 'Seal intact'], signed_tampered: ['s-bad', 'Seal broken'], unsigned: ['s-none', 'No seal']};
+$('scanList').insertAdjacentHTML('beforeend', SCANS.map((s, i) => `<button class="scan" data-i="${i}" aria-pressed="false"><span class="dot ${statusInfo[s.status][0]}"></span><b class="num">${s.id}</b><span>${s.name}</span></button>`).join('') + '<p class="sample">Sample scans for the demo; scores are illustrative.</p>');
+
+const MODES = {
+  overview: 'The full volume: voxel cloud of both lungs, the airway tree, and any nodules the scan contains.',
+  seal: 'Every slice was signed at the scanner. Green slices still match their signature; red slices were changed afterwards.',
+  physics: 'The plane sweeps the volume. Physics scores each slice for unnatural noise or broken continuity with its neighbours.',
+  ai: 'Probability that each part of the lung was generated, from the noise-fingerprint model. The red box is the most likely edited cube.'
+};
+let cur = SCANS[0], mode = 'ai', k = cur.focusK, playing = null;
+
+const ws = new LungScene($('wsStage'), {interactive: true, labels: true, mode: 'ai', rad: 4.4});
+const hero = new LungScene($('heroStage'), {auto: true, sweep: true, labels: true, mode: 'hero', rad: 4.9, offsetX: 0.75});
+hero.setScan(SCANS[0]);
+$('heroCount').textContent = `${SCANS[0].sealSlices.length} of ${N}`;
+$('heroWhere').textContent = `slices changed after acquisition. A nodule was inserted in the ${lobe(SCANS[0].tamper.p)}.`;
+
+function physChart() {
+  const el = $('physFig'); if (!el) return;
+  const W = el.clientWidth, H = el.clientHeight, sx = i => i / (N - 1) * W, sy = v => H - 6 - v * (H - 14);
+  const line = cur.phys.map((v, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join('');
+  const sus = cur.suspicious.map(i => `<circle cx="${sx(i)}" cy="${sy(cur.phys[i])}" r="2.5" fill="#ff3d47"/>`).join('');
+  el.innerHTML = `<svg><line x1="0" x2="${W}" y1="${sy(0.5)}" y2="${sy(0.5)}" stroke="#ffb547" stroke-dasharray="3 4" opacity=".6"/><path d="${line}" fill="none" stroke="#8fd3ff" stroke-width="1.5"/>${sus}<line id="physCur" x1="${sx(k)}" x2="${sx(k)}" y1="0" y2="${H}" stroke="#e8eef2" opacity=".7"/></svg>`;
+}
+const physRO = new ResizeObserver(physChart);
+
+function renderEvidence() {
+  const s = cur, [cls, word] = statusInfo[s.status];
+  const sealTxt = s.status === 'signed_ok' ? `All ${N} slices match the signature made at the scanner.` : s.status === 'unsigned' ? 'This scan arrived without a scanner signature, so there is no proof either way. Use the leads below.' : `${s.sealSlices.length} of ${N} slices fail their signature: slices ${ranges(s.sealSlices)}.`;
+  $('sealBox').innerHTML = `<div class="row"><span class="title">Seal</span><span class="pill s-ok">Definitive</span></div><div class="seal-big ${cls}">${word}</div><p>${sealTxt}</p>`;
+  $('physBox').innerHTML = `<div class="row"><span class="title">Physics</span><span class="pill" style="color:var(--warn)">Experimental</span></div><div class="fig" id="physFig"></div><p>${s.suspicious.length ? `Flags slices ${ranges(s.suspicious)}.` : 'No slice above the 0.5 line.'}${s.falsePhys ? ' The flag near 188 is a known false alarm.' : ''}</p>`;
+  const aiCol = s.ai > 0.7 ? 'var(--bad)' : s.ai > 0.4 ? 'var(--warn)' : 'var(--ok)', b = s.box;
+  $('aiBox').innerHTML = `<div class="row"><span class="title">Tamper region</span><span class="pill" style="color:var(--warn)">Experimental</span></div><div class="row" style="margin-top:8px"><span>Region score</span><b class="num" style="color:${aiCol}">${s.ai.toFixed(2)}</b></div><div class="meter"><i style="width:${s.ai * 100}%;background:${aiCol}"></i></div><p>${b ? `Most likely edited cube: <span class="num">i ${b.i0}–${b.i1}, j ${b.j0}–${b.j1}, k ${b.k0}–${b.k1}</span>, ${lobe(s.tamper.p)}.` : 'No region above threshold.'}</p>`;
+  const rep = {
+    signed_tampered: () => `${s.id}: seal broken. ${s.sealSlices.length} slices (${ranges(s.sealSlices)}) were modified after acquisition. ${s.tamper.kind === 'inject' ? 'Physics and the region model both point to an inserted nodule in the ' : 'The region model points to tissue that was smoothed over in the '}${lobe(s.tamper.p)}. Do not read this scan; request the original from the scanner archive.`,
+    signed_ok: () => `${s.id}: seal intact. Every slice matches its scanner signature. The nodule in the ${lobe(s.real[0].p)} is part of the original acquisition.`,
+    unsigned: () => `${s.id}: unsigned. No proof is possible. The region model flags the ${lobe(s.tamper.p)} at ${s.ai.toFixed(2)}; treat as a lead and re-acquire if the finding matters.`
+  }[s.status]();
+  $('reportTxt').textContent = rep;
+  physRO.disconnect(); physRO.observe($('physFig'));
+  const tr = s.sealSlices.length ? `linear-gradient(90deg,#1b2733 ${s.sealSlices[0] / N * 100}%,#ff3d47 ${s.sealSlices[0] / N * 100}%,#ff3d47 ${(s.sealSlices.at(-1) + 1) / N * 100}%,#1b2733 ${(s.sealSlices.at(-1) + 1) / N * 100}%)` : '#1b2733';
+  $('sliceIn').style.setProperty('--track', tr);
+}
+function setSlice(nk) {
+  k = nk; $('sliceIn').value = k; ws.setSlice(k); drawSlice(cur, k);
+  const sealHit = cur.sealSlices.includes(k), phys = cur.phys[k];
+  $('sliceInfo').innerHTML = `<span>Slice <b class="num">${k} / ${N}</b></span><span>Physics <b class="num">${phys.toFixed(2)}</b></span><span>Seal <b class="${cur.status === 'unsigned' ? 's-none' : sealHit ? 's-bad' : 's-ok'}">${cur.status === 'unsigned' ? 'none' : sealHit ? 'mismatch' : 'match'}</b></span>`;
+  const tm = cur.tamper, inside = tm && Math.abs(tm.p[1] - yOf(k)) < tm.r * 1.35;
+  $('sliceNote').textContent = sealHit && inside ? (tm.kind === 'inject' ? 'This slice was rewritten: the bright nodule inside the red box is too smooth to be real tissue.' : 'This slice was rewritten: the dashed ring marks where a nodule was painted over with lung.') : sealHit ? 'Signature mismatch on this slice.' : inside ? 'The region model flags this area, but there is no seal to confirm it.' : 'Nothing flagged on this slice.';
+  if (mode === 'dissect') renderHud();
+  const c = document.getElementById('physCur'); if (c) { const W = $('physFig').clientWidth, x = k / (N - 1) * W; c.setAttribute('x1', x); c.setAttribute('x2', x); }
+}
+function modeText() {
+  const R = regionOf(cur);
+  if (mode === 'ai') return MODES.ai + (cur.tamper ? ' <button class="golink" id="goIn">Go inside the region →</button>' : '');
+  if (mode !== 'dissect') return MODES[mode];
+  if (!R) return 'There is no region to open on this scan.';
+  const real = R.kind === 'real', what = R.kind === 'inject' ? 'inserted nodule' : 'painted-over patch';
+  return {
+    ct: (real ? 'Nothing is flagged on this scan, so this opens the real nodule for comparison. ' : 'You are looking at the flagged 80³-voxel cube of lung (about 56 mm across), cut into seven horizontal CT slices and pulled apart so you can see between them. ') + (R.kind === 'erase' ? 'Each plate is one axial slice. A real nodule sat in the middle of these slices and was painted over with lung, so the plates look empty; switch to Noise residual to see the patch.' : 'Each plate is one axial slice; the white disc is the nodule\'s cross-section, growing then shrinking because it is a sphere.') + ' Move the slider to pull a slice out and inspect it.',
+    res: real ? 'Each slice minus its median-filtered self leaves only scanner noise. Around a real nodule the grain is even, inside and out.' : `Each slice minus its median-filtered self leaves only scanner noise. Real tissue is grainy everywhere; the ${what} is a smooth dark hole. That is the GAN's fingerprint.`,
+    mpr: 'Three cuts through the same region at right angles, the way a radiologist reads a scan: axial (top-down, follows the slider), coronal (from the front) and sagittal (from the side). The yellow line marks the axial level.',
+    vox: real ? 'The cube split into 14³ cells and scored for GAN-like noise, with the top half cut away. Nothing stands out around a real nodule.' : 'The cube split into 14³ cells, each scored for GAN-like noise, with the top half cut away. Only cells above 0.32 are drawn; the red core is where the fake tissue sits.'
+  }[ws.layer];
+}
+function renderHud() {
+  const R = ws.R; if (!R) { $('hud').innerHTML = '<div class="ttl">No region on this scan</div>'; return; }
+  const sl = ws.slabs.map(m => m.userData), ins = sl.filter(u => u.cr.sIn != null);
+  const sIn = ins.reduce((a, u) => a + u.cr.sIn, 0) / Math.max(1, ins.length), sOut = sl.reduce((a, u) => a + u.cr.sOut, 0) / sl.length;
+  const ratio = sIn / sOut, fails = sl.filter(u => cur.sealSlices.includes(u.k)).length, mx = Math.max(...sl.map(u => u.cr.sOut));
+  const rc = ratio < 0.6 ? 'var(--bad)' : 'var(--ok)';
+  $('hud').innerHTML = `<div class="ttl">${R.kind === 'real' ? 'Real nodule' : 'Flagged region'} · ${lobe(R.p)}</div>
+    <div class="r"><span>Noise inside</span><b class="num">${Math.round(sIn * 1000)} HU</b></div>
+    <div class="r opt"><span>Noise around</span><b class="num">${Math.round(sOut * 1000)} HU</b></div>
+    <div class="r"><span>Inside ÷ around</span><b class="num" style="color:${rc}">${ratio.toFixed(2)}</b></div>
+    <div class="r"><span>Seal</span><b class="num">${cur.status === 'unsigned' ? 'not signed' : `${fails} of ${sl.length} fail`}</b></div>
+    <div class="r opt"><span>Hot voxels</span><b class="num">${ws.hot} of ${VG ** 3}</b></div>
+    ${hudSlice()}${hudHist()}<div class="sec"><div class="h">Key</div>${KEYS[ws.layer].map(([c, t]) => `<div class="k"><i style="${c}"></i>${t}</div>`).join('')}</div>`;
+}
+const KEYS = {
+  ct: [['border:2px solid #3ee0a1', 'signature matches'], ['border:2px solid #ff3d47', 'changed after the scan'], ['border:2px solid #fff', 'selected slice'], ['background:#e8eef2;border-radius:50%;width:9px', 'nodule cross-section'], ['background:none', 'labels: k, seal ✓/✗, noise σ in HU']],
+  res: [['background:linear-gradient(90deg,#0a1220,#8fd3ff,#fff)', 'normal scanner grain'], ['background:#06090f;border:1px solid #2a3a48', 'too smooth: generated tissue'], ['border:2px solid #ff3d47', 'slice failed its seal']],
+  vox: [['background:#ffb547', 'cell score 0.32 to 0.6'], ['background:#ff3d47', 'cell score above 0.6'], ['border:2px solid #ff3d47', 'the 80³ region cube'], ['background:none', 'top half cut away to show the core']],
+  mpr: [['border:2px solid #fff', 'axial: top-down'], ['border:2px solid #8fd3ff', 'coronal: from the front'], ['border:2px solid #3ee0a1', 'sagittal: from the side'], ['background:#ffd34d;height:3px', 'current axial level']]
+};
+const hx = n => { let h = (n * 2654435761) >>> 0, o = ''; for (let i = 0; i < 6; i++) { o += (h & 15).toString(16); h = Math.imul(h ^ (h >>> 7), 2246822519) >>> 0; } return o.slice(0, 4) + '…' + o.slice(4); };
+function hudSlice() {
+  const si = SCANS.indexOf(cur), hit = cur.sealSlices.includes(k), stored = hx(si * 1000 + k), now = hit ? hx(si * 1000 + k + 77777) : stored;
+  const zmm = (((N - 1) / 2 - k) * 1.25).toFixed(1), cr = ws.mprCache && ws.mprCache.get(k);
+  const sig = cur.status === 'unsigned' ? '<div class="r"><span>Seal</span><b class="num">none</b></div>' : `<div class="r"><span>Signed hash</span><b class="num">${stored}</b></div><div class="r"><span>Rehashed now</span><b class="num ${hit ? 's-bad' : 's-ok'}">${now} ${hit ? '✗' : '✓'}</b></div>`;
+  return `<div class="sec"><div class="h">Selected slice</div><div class="r"><span>Slice</span><b class="num">k ${k}</b></div><div class="r"><span>z position</span><b class="num">${zmm} mm</b></div><div class="r"><span>Physics score</span><b class="num">${cur.phys[k].toFixed(2)}</b></div>${sig}</div>`;
+}
+function hudHist() {
+  const sl = ws.slabs.map(m => m.userData), a = [].concat(...sl.map(u => u.cr.hin)), b = [].concat(...sl.map(u => u.cr.hout));
+  if (!a.length) return '';
+  const B = 24, lo = -0.06, bin = arr => { const h = new Array(B).fill(0); for (const v of arr) { const i = Math.floor((v - lo) / 0.12 * B); if (i >= 0 && i < B) h[i]++; } const m = Math.max(...h); return h.map(x => x / m); };
+  const line = (h, c) => `<polyline fill="none" stroke="${c}" stroke-width="1.6" points="${h.map((v, i) => `${(i / (B - 1) * 196).toFixed(1)},${(42 - v * 38).toFixed(1)}`).join(' ')}"/>`;
+  return `<div class="wide sec"><div class="h">Residual histogram, HU</div><svg viewBox="0 0 196 44" preserveAspectRatio="none">${line(bin(b), '#8fd3ff')}${line(bin(a), '#ff3d47')}</svg><div class="k"><i style="background:#ff3d47;height:3px"></i>inside: narrow spike = too smooth</div><div class="k"><i style="background:#8fd3ff;height:3px"></i>around: normal spread</div></div>`;
+}
+function refreshMode() { $('modeLine').innerHTML = modeText(); if (mode === 'dissect') renderHud(); }
+function pickScan(i) {
+  cur = SCANS[i];
+  document.querySelectorAll('.scan').forEach(b => b.setAttribute('aria-pressed', b.dataset.i == i));
+  ws.setScan(cur); renderEvidence(); setSlice(mode === 'dissect' && ws.R ? kOf(ws.R.p[1]) : cur.focusK); refreshMode();
+}
+function pickMode(m) {
+  mode = m; ws.setMode(m);
+  document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  refreshMode();
+  if (m === 'dissect' && ws.R) setSlice(kOf(ws.R.p[1]));
+}
+$('scanList').addEventListener('click', e => { const b = e.target.closest('.scan'); if (b) pickScan(+b.dataset.i); });
+document.querySelector('.chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) pickMode(b.dataset.mode); });
+$('sliceIn').addEventListener('input', e => setSlice(+e.target.value));
+$('seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ws.setLayer(b.dataset.l); document.querySelectorAll('#seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); refreshMode(); });
+$('modeLine').addEventListener('click', e => { if (e.target.id === 'goIn') pickMode('dissect'); });
+$('tools').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'hands') { toggleHands(); return; } const on = ws.camView(b.dataset.v); $('tools').querySelector('[data-v=spin]').setAttribute('aria-pressed', on); });
+$('playBtn').addEventListener('click', () => {
+  if (playing) { clearInterval(playing); playing = null; $('playBtn').textContent = '▶'; return; }
+  $('playBtn').textContent = '❚❚';
+  playing = setInterval(() => setSlice((k + 1) % N), 70);
+});
+new ResizeObserver(() => drawSlice(cur, k)).observe(cv);
+
+/* small drawings in "how it works" */
+seed = 9;
+$('noisePath').setAttribute('d', Array.from({length: 60}, (_, i) => { const x = 10 + i * 4.8, inBox = x > 128 && x < 182; return `${i ? 'L' : 'M'}${x},${60 + (rnd() - 0.5) * (inBox ? 8 : 60)}`; }).join(''));
+$('aiDots').innerHTML = Array.from({length: 90}, () => { const x = 30 + rnd() * 240, y = 12 + rnd() * 96, d = Math.hypot(x - 181, y - 58), c = d < 30 ? '#ff3d47' : d < 55 ? '#ffb547' : '#8fd3ff'; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="${c}" opacity=".8"/>`; }).join('');
+
+/* ---------- hand control (webcam + MediaPipe hand landmarks) ---------- */
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const GNAME = {open: 'Open hand: rotating', pinch: 'OK sign: zooming', point: 'Pointing: moving through slices', fist: 'Fist: hold to go in or out', none: 'Hand seen, no gesture'};
+const GCOL = {open: '#8fd3ff', pinch: '#ffb547', point: '#3ee0a1', fist: '#ff3d47', none: '#8d9daa'};
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function classify(lm) {
+  const w = lm[0], size = dist2(lm[0], lm[9]) || 1e-3;
+  const ext = [8, 12, 16, 20].map((t, i) => dist2(lm[t], w) > dist2(lm[[6, 10, 14, 18][i]], w) * 1.12);
+  const n = ext.filter(Boolean).length, pinch = dist2(lm[4], lm[8]) < size * 0.32;
+  if (pinch && ext[1]) return 'pinch';
+  if (n === 0) return 'fist';
+  if (ext[0] && !ext[1] && !ext[2] && !ext[3]) return 'point';
+  if (n >= 3) return 'open';
+  return 'none';
+}
+const H = {on: false, lm: null, stream: null, raf: 0, prev: null, streak: {g: 'none', n: 0}, cool: 0, kf: 0};
+const vid = $('camVid'), ccv = $('camCv');
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 7000); }
+function setHandsUI(on) { $('cam').hidden = !on; $('tools').querySelector('[data-v=hands]').setAttribute('aria-pressed', on); }
+async function startHands() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('no camera API'), {name: 'NotAllowedError'});
+  setHandsUI(true); $('camLbl').textContent = 'Asking for the camera…';
+  H.stream = await navigator.mediaDevices.getUserMedia({video: {width: 640, height: 480, facingMode: 'user'}, audio: false});
+  vid.srcObject = H.stream; await vid.play();
+  if (!H.lm) {
+    $('camLbl').textContent = 'Loading the hand model…';
+    const mp = await import(MP + '/vision_bundle.mjs');
+    const fs = await mp.FilesetResolver.forVisionTasks(MP + '/wasm');
+    const make = delegate => mp.HandLandmarker.createFromOptions(fs, {baseOptions: {modelAssetPath: MODEL, delegate}, runningMode: 'VIDEO', numHands: 1});
+    try { H.lm = await make('GPU'); } catch (e) { H.lm = await make('CPU'); }
+  }
+  H.on = true; H.prev = null; H.kf = k; $('camLbl').textContent = 'Show one hand to the camera';
+  handStep();
+}
+function stopHands() {
+  H.on = false; cancelAnimationFrame(H.raf);
+  if (H.stream) H.stream.getTracks().forEach(t => t.stop());
+  H.stream = null; setHandsUI(false);
+}
+async function toggleHands() {
+  if (H.on || !$('cam').hidden) { stopHands(); return; }
+  try { await startHands(); }
+  catch (e) {
+    stopHands();
+    if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError' || e.name === 'NotFoundError'))
+      toast(e.name === 'NotFoundError' ? 'No camera was found on this device.' : 'The camera is blocked here. Open PhantomScan in its own browser tab over https or localhost and allow camera access.');
+    else toast('Could not load the hand-tracking model. Check your connection and try again.');
+  }
+}
+function handStep() {
+  if (!H.on) return;
+  H.raf = requestAnimationFrame(handStep);
+  if (vid.readyState < 2) return;
+  const r = H.lm.detectForVideo(vid, performance.now()), lm = r.landmarks && r.landmarks[0];
+  const g2 = ccv.getContext('2d'); ccv.width = vid.videoWidth; ccv.height = vid.videoHeight; g2.clearRect(0, 0, ccv.width, ccv.height);
+  if (!lm) { $('camLbl').textContent = 'Show one hand to the camera'; H.prev = null; H.streak = {g: 'none', n: 0}; return; }
+  const g = classify(lm), W = ccv.width, Hh = ccv.height;
+  g2.strokeStyle = GCOL[g]; g2.fillStyle = GCOL[g]; g2.lineWidth = 3;
+  for (const [a, b] of BONES) { g2.beginPath(); g2.moveTo(lm[a].x * W, lm[a].y * Hh); g2.lineTo(lm[b].x * W, lm[b].y * Hh); g2.stroke(); }
+  for (const p of lm) { g2.beginPath(); g2.arc(p.x * W, p.y * Hh, 4, 0, 7); g2.fill(); }
+  H.streak = H.streak.g === g ? {g, n: H.streak.n + 1} : {g, n: 1};
+  const c = [0, 5, 9, 13, 17].reduce((acc, i) => ({x: acc.x + lm[i].x / 5, y: acc.y + lm[i].y / 5}), {x: 0, y: 0});
+  $('camLbl').textContent = GNAME[g];
+  if (H.streak.n < 3 || !H.prev) { H.prev = c; if (g === 'point') H.kf = k; return; }
+  let dx = -(c.x - H.prev.x), dy = c.y - H.prev.y; H.prev = c;
+  if (Math.abs(dx) < 0.002) dx = 0; if (Math.abs(dy) < 0.002) dy = 0;
+  const G = ws.goal, now = performance.now();
+  if (g === 'open') { G.theta += dx * 6; G.phi = Math.max(0.12, Math.min(2.8, G.phi + dy * 4)); ws.touched = now; }
+  if (g === 'pinch') G.rad = Math.max(0.8, Math.min(7, G.rad * (1 + dy * 3)));
+  if (g === 'point') { H.kf = Math.max(0, Math.min(N - 1, H.kf + dy * 320)); if (Math.round(H.kf) !== k) setSlice(Math.round(H.kf)); }
+  if (g === 'fist') {
+    $('camLbl').textContent = H.streak.n < 20 ? 'Fist: keep holding…' : GNAME.fist;
+    if (H.streak.n === 20 && now > H.cool) { H.cool = now + 1500; pickMode(mode === 'dissect' ? 'ai' : 'dissect'); $('wsStage').scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+  }
+}
+$('camOff').addEventListener('click', stopHands);
+
+window.PS = {classify, pickScan, pickMode, setSlice, ws, hero, layer: l => document.querySelector(`#seg button[data-l=${l}]`).click()};
+pickScan(0); pickMode('ai');
+}
+</script>
+</body>
+</html>
