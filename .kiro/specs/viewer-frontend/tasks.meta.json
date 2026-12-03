@@ -91,6 +91,25 @@
         "chatSessionId": "sess_c5f7ad0b-4307-4ec2-9641-6e7a7fdac98e",
         "timestamp": 1796259271718
       }
+    ],
+    "8.1 Create `frontend/components/LeftPanel.tsx` that accepts an `IntegrityReport` and renders: `<StatusBadge>`, labelled `seal.checked_slices` count, the tampered slice index list (only when `status === 'signed_tampered'`), and `<SliceBar>` wired to the active slice state via props `activeIndex` and `onSelect`.": [
+      {
+        "executionId": "6e48cd00-ad01-4e9a-b502-658385617747",
+        "chatSessionId": "sess_8f324908-fb52-4cbf-9e9e-41c1ae064874",
+        "timestamp": 1796259403288
+      },
+      {
+        "executionId": "6e48cd00-ad01-4e9a-b502-658385617747",
+        "chatSessionId": "sess_8f324908-fb52-4cbf-9e9e-41c1ae064874",
+        "timestamp": 1796259458258
+      }
+    ],
+    "8. Build the left panel": [
+      {
+        "executionId": "6e48cd00-ad01-4e9a-b502-658385617747",
+        "chatSessionId": "sess_8f324908-fb52-4cbf-9e9e-41c1ae064874",
+        "timestamp": 1796259458295
+      }
     ]
   }
 }

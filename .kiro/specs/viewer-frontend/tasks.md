@@ -95,8 +95,8 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
     - **Property 8: SliceBar click sets active index** — clicking the tick at index k calls `onSelect(k)` for any valid k.
     - **Validates: Requirements 6.7**
 
-- [ ] 8. Build the left panel
-  - [ ] 8.1 Create `frontend/components/LeftPanel.tsx` that accepts an `IntegrityReport` and renders: `<StatusBadge>`, labelled `seal.checked_slices` count, the tampered slice index list (only when `status === 'signed_tampered'`), and `<SliceBar>` wired to the active slice state via props `activeIndex` and `onSelect`.
+- [x] 8. Build the left panel
+  - [x] 8.1 Create `frontend/components/LeftPanel.tsx` that accepts an `IntegrityReport` and renders: `<StatusBadge>`, labelled `seal.checked_slices` count, the tampered slice index list (only when `status === 'signed_tampered'`), and `<SliceBar>` wired to the active slice state via props `activeIndex` and `onSelect`.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
 
   - [ ]* 8.2 Write property test for left panel tampered slice list completeness (Property 9)
