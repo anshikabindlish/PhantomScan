@@ -50,6 +50,8 @@ export default function ScanDetailPage({ params }: Props) {
           <div className="animate-pulse rounded-lg bg-gray-800 h-96" aria-label="Loading centre panel" />
         ) : (
           <CentrePanel
+            id={id}
+            maskUrl={report?.mask_url ?? null}
             activeSliceIndex={activeSliceIndex}
             onSliceChange={setActiveSliceIndex}
           />
