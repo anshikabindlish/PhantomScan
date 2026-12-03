@@ -85,3 +85,17 @@ def test_sqlite_persists_across_connections(tmp_path):
 def test_implements_interface():
     assert issubclass(SqliteLedger, Ledger)
     assert issubclass(InMemoryLedger, Ledger)
+
+
+def test_sqlite_ledger_usable_from_worker_threads(tmp_path):
+    """FastAPI runs sync routes on worker threads; the ledger opened on the
+    main thread must still serve reads and writes from them."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    ledger = SqliteLedger(str(tmp_path / "ledger.db"))
+    ledger.put(_record("1.2.1"))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        got = list(pool.map(lambda _: ledger.get("1.2.1"), range(64)))
+        list(pool.map(lambda i: ledger.put(_record(f"1.3.{i}")), range(16)))
+    assert all(r is not None and r.sop_uid == "1.2.1" for r in got)
+    assert all(ledger.get(f"1.3.{i}") is not None for i in range(16))
