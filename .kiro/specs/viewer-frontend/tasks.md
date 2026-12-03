@@ -133,7 +133,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
 - [ ] 10. Checkpoint — Ensure all tests pass, ask the user if questions arise.
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Wire the scan detail page (Phase A complete)
+- [x] 11. Wire the scan detail page (Phase A complete)
   - [ ] 11.1 Create `frontend/components/CentrePanel.tsx` as a Phase A placeholder that displays a "3D Viewer — Phase B" message and accepts `activeSliceIndex` and `onSliceChange` props for future wiring.
     - _Requirements: 5.1, 5.3_
 

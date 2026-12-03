@@ -122,6 +122,18 @@
         "chatSessionId": "sess_cf72afb3-ba0f-4b6e-922a-cb2747605f34",
         "timestamp": 1796259642617
       }
+    ],
+    "11. Wire the scan detail page (Phase A complete)": [
+      {
+        "executionId": "6e539b8c-288e-4014-89e5-e01f8a2fd798",
+        "chatSessionId": "sess_2edc6566-30b4-402f-86f8-a0b022611e0d",
+        "timestamp": 1796259845350
+      },
+      {
+        "executionId": "6e539b8c-288e-4014-89e5-e01f8a2fd798",
+        "chatSessionId": "sess_2edc6566-30b4-402f-86f8-a0b022611e0d",
+        "timestamp": 1796260041303
+      }
     ]
   }
 }
