@@ -52,7 +52,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
 - [ ] 4. Checkpoint — Ensure all tests pass, ask the user if questions arise.
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. Build custom data-fetching hooks
+- [x] 5. Build custom data-fetching hooks
   - [ ] 5.1 Create `frontend/hooks/useScans.ts` calling `listScans()` on mount, exposing `{ scans, loading, error, retry }`.
     - _Requirements: 4.1, 4.5, 4.6, 9.1, 9.4_
 
