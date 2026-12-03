@@ -52,9 +52,9 @@ class ProvenanceSettings(BaseSettings):
     kms_key_id: str = Field(..., description="KMS signing key id/ARN (required)")
     aws_region: str = "us-east-1"
 
-    ledger_path: str = "provenance_ledger.db"
+    ledger_path: str = "data/provenance_ledger.db"
     poll_interval_seconds: float = 10.0
-    poll_state_path: str = "provenance_poll_state.db"
+    poll_state_path: str = "data/provenance_poll_state.db"
 
     @property
     def resolved_ledger_path(self) -> Path:

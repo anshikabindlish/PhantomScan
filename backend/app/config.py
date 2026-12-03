@@ -68,7 +68,7 @@ class Settings(BaseSettings):
         ),
     )
     ledger_path: str = Field(
-        default="provenance_ledger.db",
+        default="data/provenance_ledger.db",
         validation_alias=AliasChoices("PROVENANCE_LEDGER_PATH", "LEDGER_PATH"),
     )
 

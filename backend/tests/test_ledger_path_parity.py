@@ -46,7 +46,7 @@ def test_default_ledger_path_matches_and_is_absolute():
     assert api_path == sealer_path
     assert api_path.is_absolute()
     # Both anchor the relative default at backend/, not the cwd.
-    assert api_path == resolve_ledger_path("provenance_ledger.db")
+    assert api_path == resolve_ledger_path("data/provenance_ledger.db")
 
 
 def test_absolute_override_matches(monkeypatch):
