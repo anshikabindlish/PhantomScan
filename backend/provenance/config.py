@@ -39,7 +39,10 @@ class ProvenanceSettings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env", env_prefix="PROVENANCE_", extra="ignore"
+        # Repo-root .env (shared with docker compose), then a cwd .env, which wins.
+        env_file=(_BACKEND_DIR.parent / ".env", ".env"),
+        env_prefix="PROVENANCE_",
+        extra="ignore",
     )
 
     orthanc_base_url: str = "http://127.0.0.1:8042"

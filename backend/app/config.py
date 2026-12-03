@@ -26,7 +26,10 @@ class Settings(BaseSettings):
     ``FRONTEND_PROD_URL``).
     """
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Repo-root .env (shared with docker compose), then a cwd .env, which wins.
+    model_config = SettingsConfigDict(
+        env_file=(_BACKEND_DIR.parent / ".env", ".env"), extra="ignore"
+    )
 
     frontend_dev_url: str = "http://localhost:3000"
     frontend_prod_url: str | None = None

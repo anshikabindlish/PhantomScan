@@ -8,7 +8,7 @@ Run once; the generated files are committed and are what the endpoints serve.
 The three scans (see design.md):
   scan-signed-ok        64 slices, signed_ok,   no mask, ai off
   scan-signed-tampered  64 slices, signed_tampered, tampered slices 41-44, mask
-  scan-unsigned         48 slices, unsigned,    physics scores, ai ok, mask
+  scan-unsigned         48 slices, unsigned,    physics scores, ai experimental, mask
 
 All indices are 0-based k / voxel indices. Values are plausible but synthetic;
 there is no patient name, patient ID, or date of birth anywhere.
@@ -153,7 +153,7 @@ def build_unsigned() -> dict:
             slice_scores=[round(float(x), 4) for x in scores],
             suspicious_slices=suspicious,
         ),
-        ai=Ai(status="ok", score=0.71, box=box),
+        ai=Ai(status="experimental", score=0.71, box=box),
         has_mask=True,
         report="",
     )
