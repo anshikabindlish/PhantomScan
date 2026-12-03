@@ -103,7 +103,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
     - **Property 9: Left panel tampered slice list completeness** — for any `IntegrityReport` with `status === 'signed_tampered'`, every index in `seal.tampered_slices` appears in the rendered panel text.
     - **Validates: Requirements 6.3**
 
-- [ ] 9. Build the physics chart and right panel
+- [x] 9. Build the physics chart and right panel
   - [ ] 9.1 Install Recharts (`npm install recharts`) and create `frontend/components/PhysicsChart.tsx` rendering `physics.slice_scores` as a `<LineChart>` with slice index on x and score on y; use `<ReferenceDot>` to highlight indices in `physics.suspicious_slices` with an amber dot.
     - _Requirements: 8.1, 8.2_
 
