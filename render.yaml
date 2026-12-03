@@ -2,8 +2,8 @@
 # Serves the committed fixture scans: no Orthanc, no AWS, no secrets.
 # Research demo. Not for clinical use.
 #
-# Render dashboard -> New -> Blueprint -> pick this repo. Then set
-# FRONTEND_PROD_URL to the frontend's Vercel URL (for CORS).
+# Render dashboard -> New -> Blueprint -> pick this repo. FRONTEND_PROD_URL
+# below is the frontend's Vercel URL (CORS); change it here if that URL changes.
 services:
   - type: web
     name: phantomscan-api
@@ -21,5 +21,6 @@ services:
         value: fixture
       - key: ML_AI_MODE
         value: "off"
+      # The deployed frontend (Neel's Vercel project), allowed by CORS.
       - key: FRONTEND_PROD_URL
-        sync: false
+        value: https://phantomscan.vercel.app
