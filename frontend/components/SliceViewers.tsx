@@ -19,9 +19,10 @@ import { parseNrrd } from '@/lib/nrrd';
 type Props = {
   volumeUrl: string;
   activeSliceIndex: number;
+  maskUrl?: string | null;
 };
 
-export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
+export function SliceViewers({ volumeUrl, activeSliceIndex, maskUrl }: Props) {
   const axialRef = useRef<HTMLDivElement>(null);
   const coronalRef = useRef<HTMLDivElement>(null);
   const sagittalRef = useRef<HTMLDivElement>(null);
@@ -39,7 +40,7 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
   // Store cleanup functions from the VTK init phase.
   const cleanupRef = useRef<(() => void) | null>(null);
 
-  // ── Phase 1: initialise the VTK pipeline once (on volumeUrl change) ──────
+  // ── Phase 1: initialise the VTK pipeline once (on volumeUrl / maskUrl change) ──
   useEffect(() => {
     const controller = new AbortController();
 
@@ -60,6 +61,8 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
           vtkImageProperty,
           vtkImageData,
           vtkDataArray,
+          vtkColorTransferFunction,
+          vtkPiecewiseFunction,
           { SlicingMode },
         ] = await Promise.all([
           import('@kitware/vtk.js/Rendering/Core/RenderWindow').then(
@@ -92,6 +95,12 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
           import('@kitware/vtk.js/Common/Core/DataArray').then(
             (m) => m.default,
           ),
+          import('@kitware/vtk.js/Rendering/Core/ColorTransferFunction').then(
+            (m) => m.default,
+          ),
+          import('@kitware/vtk.js/Common/DataModel/PiecewiseFunction').then(
+            (m) => m.default,
+          ),
           import(
             '@kitware/vtk.js/Rendering/Core/ImageMapper/Constants'
           ),
@@ -118,7 +127,7 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
         const volumeNrrd = await parseNrrd(volumeBuffer);
         const [ni, nj, nk] = volumeNrrd.sizes;
 
-        // ── Build vtkImageData ───────────────────────────────────────────────
+        // ── Build vtkImageData for CT ────────────────────────────────────────
         const imageData = vtkImageData.newInstance();
         imageData.setDimensions(ni, nj, nk);
         imageData.setSpacing(volumeNrrd.spacing);
@@ -135,11 +144,70 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
         });
         imageData.getPointData().setScalars(scalars);
 
-        // Window/level property shared across all three views.
-        const makeProperty = () => {
+        // ── Optionally fetch and parse the mask NRRD ─────────────────────────
+        let maskImageData: ReturnType<typeof vtkImageData.newInstance> | null = null;
+        if (maskUrl) {
+          const fetchMask = await fetch(maskUrl, { signal: controller.signal });
+          if (fetchMask.ok) {
+            const maskBuffer = await fetchMask.arrayBuffer();
+            if (!controller.signal.aborted) {
+              const maskNrrd = await parseNrrd(maskBuffer);
+              maskImageData = vtkImageData.newInstance();
+              maskImageData.setDimensions(maskNrrd.sizes[0], maskNrrd.sizes[1], maskNrrd.sizes[2]);
+              maskImageData.setSpacing(maskNrrd.spacing);
+              maskImageData.setOrigin(maskNrrd.origin);
+              const maskRaw = maskNrrd.data;
+              const maskTypeName = maskRaw instanceof Int16Array ? 'Int16Array' : 'Uint8Array';
+              const maskScalars = vtkDataArray.newInstance({
+                name: 'MaskScalars',
+                values: maskRaw,
+                numberOfComponents: 1,
+                dataType: maskTypeName,
+              });
+              maskImageData.getPointData().setScalars(maskScalars);
+            }
+          }
+        }
+
+        if (controller.signal.aborted) return;
+
+        // ── Compute volume centre from origin + spacing + sizes ──────────────
+        const [ox, oy, oz] = volumeNrrd.origin;
+        const [sx, sy, sz] = volumeNrrd.spacing;
+        const cx = ox + (ni - 1) * sx * 0.5;
+        const cy = oy + (nj - 1) * sy * 0.5;
+        const cz = oz + (nk - 1) * sz * 0.5;
+        // Offset distance: use the larger of the full extent dimensions so the
+        // camera is always well outside the volume.
+        const extentX = (ni - 1) * sx;
+        const extentY = (nj - 1) * sy;
+        const extentZ = (nk - 1) * sz;
+        const camDist = Math.max(extentX, extentY, extentZ) * 2;
+
+        // Window/level property for CT slices.
+        const makeCTProperty = () => {
           const prop = vtkImageProperty.newInstance();
           prop.setColorWindow(400);
           prop.setColorLevel(40);
+          return prop;
+        };
+
+        // Mask overlay property: value 1 → red at 50% opacity, value 0 → transparent.
+        const makeMaskProperty = () => {
+          const prop = vtkImageProperty.newInstance();
+
+          const ctf = vtkColorTransferFunction.newInstance();
+          // value 0 → black (transparent via opacity function)
+          ctf.addRGBPoint(0, 0, 0, 0);
+          // value 1 → red
+          ctf.addRGBPoint(1, 1, 0, 0);
+          prop.setRGBTransferFunction(0, ctf);
+
+          const ofun = vtkPiecewiseFunction.newInstance();
+          ofun.addPoint(0, 0);   // fully transparent
+          ofun.addPoint(1, 0.5); // 50 % opaque
+          prop.setScalarOpacity(0, ofun);
+
           return prop;
         };
 
@@ -148,6 +216,8 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
           container: HTMLDivElement,
           mode: typeof SlicingMode[keyof typeof SlicingMode],
           sliceIndex: number,
+          camPos: [number, number, number],
+          viewUp: [number, number, number],
         ) {
           const mapper = vtkImageMapper.newInstance();
           mapper.setInputData(imageData);
@@ -159,13 +229,36 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
 
           const actor = vtkImageSlice.newInstance();
           actor.setMapper(mapper);
-          actor.setProperty(makeProperty());
+          actor.setProperty(makeCTProperty());
 
           const renderer = vtkRenderer.newInstance({
             background: [0.05, 0.05, 0.05],
           });
           renderer.addActor(actor);
-          renderer.resetCamera();
+
+          // ── Mask overlay ──────────────────────────────────────────────────
+          if (maskImageData) {
+            const maskMapper = vtkImageMapper.newInstance();
+            maskMapper.setInputData(maskImageData);
+            maskMapper.setSlicingMode(mode as Parameters<typeof mapper.setSlicingMode>[0]);
+
+            if (mode === SlicingMode.K) maskMapper.setKSlice(sliceIndex);
+            else if (mode === SlicingMode.J) maskMapper.setJSlice(sliceIndex);
+            else if (mode === SlicingMode.I) maskMapper.setISlice(sliceIndex);
+
+            const maskActor = vtkImageSlice.newInstance();
+            maskActor.setMapper(maskMapper);
+            maskActor.setProperty(makeMaskProperty());
+
+            renderer.addActor(maskActor);
+          }
+
+          // ── Configure camera for this view ────────────────────────────────
+          const camera = renderer.getActiveCamera();
+          camera.setFocalPoint(cx, cy, cz);
+          camera.setPosition(camPos[0], camPos[1], camPos[2]);
+          camera.setViewUp(viewUp[0], viewUp[1], viewUp[2]);
+          camera.setParallelProjection(true);
 
           const rw = vtkRenderWindow.newInstance();
           rw.addRenderer(renderer);
@@ -186,6 +279,7 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
           interactor.initialize();
           interactor.bindEvents(container);
 
+          renderer.resetCamera();
           rw.render();
 
           return {
@@ -199,20 +293,31 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
         const midJ = Math.floor(nj / 2);
         const midI = Math.floor(ni / 2);
 
+        // Axial (K): camera above (+z), view up = +y
         const axialPanel = buildSlicePanel(
           axialRef.current!,
           SlicingMode.K,
           activeSliceIndex,
+          [cx, cy, cz + camDist],
+          [0, 1, 0],
         );
+
+        // Coronal (J): camera in front (-y), view up = +z
         const coronalPanel = buildSlicePanel(
           coronalRef.current!,
           SlicingMode.J,
           midJ,
+          [cx, cy - camDist, cz],
+          [0, 0, 1],
         );
+
+        // Sagittal (I): camera to the right (+x), view up = +z
         const sagittalPanel = buildSlicePanel(
           sagittalRef.current!,
           SlicingMode.I,
           midI,
+          [cx + camDist, cy, cz],
+          [0, 0, 1],
         );
 
         // Expose axial mapper for the activeSliceIndex effect below.
@@ -251,9 +356,9 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
       cleanupRef.current?.();
       cleanupRef.current = null;
     };
-    // Re-run only when volumeUrl changes (not on slice index change).
+    // Re-run only when volumeUrl or maskUrl changes (not on slice index change).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [volumeUrl]);
+  }, [volumeUrl, maskUrl]);
 
   // ── Phase 2: update axial slice on index change (no VTK re-mount) ─────────
   useEffect(() => {
