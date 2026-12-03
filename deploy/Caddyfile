@@ -1,0 +1,27 @@
+# HTTPS in front of the integrity API. Caddy gets a Let's Encrypt certificate
+# for API_DOMAIN automatically (ports 80 and 443 must be open).
+# Research demo. Not for clinical use.
+
+{$API_DOMAIN} {
+	encode gzip
+
+	# The API is read-only. Anything other than GET/HEAD/OPTIONS never reaches it.
+	@not_read {
+		not method GET HEAD OPTIONS
+	}
+	respond @not_read "Method not allowed" 405
+
+	reverse_proxy api:8000 {
+		# The first request for a scan analyses it; allow time for that.
+		transport http {
+			read_timeout 10m
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}
