@@ -32,7 +32,7 @@ def _build_source(settings: Settings) -> ScanSource:
         username=settings.orthanc_username,
         password=settings.orthanc_password,
     )
-    ledger = SqliteLedger(settings.ledger_path)
+    ledger = SqliteLedger(str(settings.resolved_ledger_path))
     signer = _kms_signer(settings)
     sealer = Sealer(ledger, signer)
     return LiveSource(
@@ -44,21 +44,17 @@ def _build_source(settings: Settings) -> ScanSource:
     )
 
 
-def _kms_signer(settings: Settings):  # pragma: no cover - requires AWS
-    """Build the KMS-backed signer for live verification.
+def _kms_signer(settings: Settings):
+    """Build the configured signer (free local key by default, or AWS KMS).
 
     Kept out of ``_build_source``'s import path so fixture mode never imports
-    boto3/KMS. Verification only needs the public key, which the signer fetches
-    from KMS by the key id stored on each ledger record.
+    the signing stack. Verification needs the same key the sealer used, so this
+    reads the same ``PROVENANCE_*`` settings as the sealer.
     """
-    import boto3
-
+    from provenance.config import build_signer
     from provenance.config import get_settings as get_provenance_settings
-    from provenance.kms import KmsSigner
 
-    prov = get_provenance_settings()
-    kms_client = boto3.client("kms", region_name=prov.aws_region)
-    return KmsSigner(key_id=prov.kms_key_id, kms_client=kms_client)
+    return build_signer(get_provenance_settings())
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

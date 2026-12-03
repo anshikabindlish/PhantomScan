@@ -37,8 +37,10 @@ def build_report(data: IntegrityData) -> str:
         )
     elif data.status == "signed_tampered":
         where = _format_slices(data.seal.tampered_slices)
+        noun = "slice" if len(data.seal.tampered_slices) == 1 else "slices"
+        verb = "its" if len(data.seal.tampered_slices) == 1 else "their"
         lines.append(
-            f"Seal broken on slices {where}: their pixel data no longer matches "
+            f"Seal broken on {noun} {where}: {verb} pixel data no longer matches "
             f"the stored signature ({data.seal.checked_slices} slices checked)."
         )
     else:  # unsigned
@@ -49,7 +51,11 @@ def build_report(data: IntegrityData) -> str:
     # Physics (Track 2).
     if data.physics.suspicious_slices:
         where = _format_slices(data.physics.suspicious_slices)
-        lines.append(f"Physics check flagged slices {where} as suspicious.")
+        noun = "slice" if len(data.physics.suspicious_slices) == 1 else "slices"
+        lines.append(f"Physics check flagged {noun} {where} as suspicious.")
+    elif data.status != "unsigned" and not any(data.physics.slice_scores):
+        # Live mode skips physics on sealed scans: the seal covers every slice.
+        lines.append("Physics check was not run: the seal covers this scan.")
     else:
         lines.append("Physics check found no suspicious slices.")
 

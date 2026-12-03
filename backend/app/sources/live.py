@@ -56,6 +56,14 @@ def _default_analyze(scan_dir: str, *, ai: str, out_dir: str) -> tuple[dict, str
     never pulls in the ML stack. Tests inject a stub instead of this default, so
     no real model, torch, or monai is imported under test.
     """
+    import sys
+
+    # The backend runs from backend/, so the repo root (which holds the ``ml``
+    # package) is not on sys.path by default. Without this, the import fails and
+    # the except in _physics_ai silently turns physics and AI "off".
+    repo_root = str(Path(__file__).resolve().parents[3])
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
     from ml.analyze import analyze
 
     return analyze(scan_dir, ai=ai, out_dir=out_dir)
@@ -170,15 +178,16 @@ class LiveSource(ScanSource):
     def _scan_name(self, series_id: str) -> str:
         """A non-PHI display name for the scan.
 
-        Falls back to the series resource id; SeriesDescription is used only
+        Falls back to "CT series" plus the start of the series resource id;
+        SeriesDescription is used only
         when present and never a patient-identifying tag.
         """
         try:
             info = self._orthanc.get_series(series_id)
         except Exception:
-            return series_id
+            return f"CT series {series_id[:8]}"
         desc = (info.get("MainDicomTags") or {}).get("SeriesDescription")
-        return desc or series_id
+        return desc or f"CT series {series_id[:8]}"
 
     # -- seal (task 11.1) --------------------------------------------------
 

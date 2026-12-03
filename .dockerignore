@@ -1,0 +1,25 @@
+# Build context for deploy/api.Dockerfile is the repo root. Keep secrets,
+# local state, scan data and dev tooling out of the image.
+.git
+.env
+.env.*
+!.env.example
+.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.hypothesis
+**/*.db
+backend/cache
+backend/data
+data/*
+!data/demo
+data/demo/out
+frontend
+.kiro
+ml/notebooks
+ml/research
+ml/fixtures
+ml/models/*.pt
+**/tests
+**/*.pem

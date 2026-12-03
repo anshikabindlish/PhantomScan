@@ -59,8 +59,30 @@ def test_signed_ok_says_verified_and_no_suspicious():
     )
     report = build_report(data)
     assert "Seal verified" in report
-    assert "no suspicious" in report
+    # Live mode skips physics on sealed scans (all-zero scores): say so.
+    assert "Physics check was not run" in report
     assert "off" in report
+
+
+def test_physics_ran_and_found_nothing_says_no_suspicious():
+    data = _data(
+        status="signed_ok",
+        seal=Seal(checked_slices=3, tampered_slices=[]),
+        physics=Physics(slice_scores=[0.1, 0.2, 0.1], suspicious_slices=[]),
+        ai=Ai(status="off", score=0.0, box=None),
+    )
+    assert "Physics check found no suspicious slices" in build_report(data)
+
+
+def test_single_tampered_slice_is_singular():
+    data = _data(
+        status="signed_tampered",
+        seal=Seal(checked_slices=133, tampered_slices=[42]),
+        physics=Physics(slice_scores=[0.0] * 133, suspicious_slices=[]),
+        ai=Ai(status="off", score=0.0, box=None),
+    )
+    report = build_report(data)
+    assert "Seal broken on slice 42: its pixel data" in report
 
 
 def test_no_diagnosis_or_treatment_language():

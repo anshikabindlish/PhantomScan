@@ -6,7 +6,9 @@ Callers depend only on `Ledger`; no storage-specific types leak out
 
 from __future__ import annotations
 
+import os
 import sqlite3
+import threading
 from abc import ABC, abstractmethod
 
 from .models import SealRecord
@@ -39,7 +41,15 @@ class SqliteLedger(Ledger):
     """SQLite ledger with sop_uid primary key and ON CONFLICT DO NOTHING."""
 
     def __init__(self, path: str = ":memory:") -> None:
-        self._conn = sqlite3.connect(path)
+        if path != ":memory:":
+            # e.g. data/provenance_ledger.db: create data/ on first run.
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        # The API serves requests on worker threads, so the connection is
+        # shared across threads and every use goes through one lock. The
+        # sealer (another process) writes the same file; timeout waits out
+        # its short write locks instead of failing.
+        self._lock = threading.Lock()
+        self._conn = sqlite3.connect(path, check_same_thread=False, timeout=30)
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS seals (
@@ -57,6 +67,10 @@ class SqliteLedger(Ledger):
         self._conn.commit()
 
     def put(self, record: SealRecord) -> None:
+        with self._lock:
+            self._put(record)
+
+    def _put(self, record: SealRecord) -> None:
         self._conn.execute(
             """
             INSERT INTO seals
@@ -79,14 +93,8 @@ class SqliteLedger(Ledger):
         self._conn.commit()
 
     def get(self, sop_uid: str) -> SealRecord | None:
-        row = self._conn.execute(
-            """
-            SELECT sop_uid, series_uid, study_uid, instance_number,
-                   digest, signature, key_id, signed_at
-            FROM seals WHERE sop_uid = ?
-            """,
-            (sop_uid,),
-        ).fetchone()
+        with self._lock:
+            row = self._select(sop_uid)
         if row is None:
             return None
         return SealRecord(
@@ -99,3 +107,13 @@ class SqliteLedger(Ledger):
             key_id=row[6],
             signed_at=row[7],
         )
+
+    def _select(self, sop_uid: str):
+        return self._conn.execute(
+            """
+            SELECT sop_uid, series_uid, study_uid, instance_number,
+                   digest, signature, key_id, signed_at
+            FROM seals WHERE sop_uid = ?
+            """,
+            (sop_uid,),
+        ).fetchone()

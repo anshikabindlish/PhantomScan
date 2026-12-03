@@ -71,3 +71,21 @@
   - env-driven Orthanc URL/creds, KMS key id, AWS region, ledger path, poll
     interval; secrets from env, not code
   - _Requirements: 2.2, 6.1_
+
+- [x] 10. Run the poller and share one ledger with the API
+  - add `backend/provenance/__main__.py` so `python -m provenance` (from
+    `backend/`) builds OrthancClient + SqliteLedger + KmsSigner + Poller from
+    `provenance/config.py` and loops `poll_once()` every
+    `PROVENANCE_POLL_INTERVAL_SECONDS` until Ctrl-C, logging one line per sealed
+    slice and swallowing transient Orthanc errors (log and retry next tick);
+    add a `--once` flag
+  - add a `sealer` service to `docker-compose.yml` (same env, named volume for
+    the ledger and poll-state DBs); document it in `scripts/README.md`
+  - make the API (`app/config.py`) read the same `PROVENANCE_*` env as the
+    sealer and resolve the ledger path to an absolute path, so both open one
+    ledger instead of two relative `provenance_ledger.db` files
+  - tests: `--once` seals NewInstance changes via a fake Orthanc + fake signer,
+    survives a raised connection error, and does not re-sign a re-uploaded
+    instance with the same SOPInstanceUID; API and sealer resolve the same
+    ledger path from the same env
+  - _Requirements: 2.2, 5.1, 5.2, 5.3, 5.4, 6.1_

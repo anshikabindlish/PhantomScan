@@ -24,14 +24,84 @@ from pathlib import Path
 
 from pydicom import dcmread
 from pydicom.errors import InvalidDicomError
+from pydicom.uid import ExplicitVRLittleEndian, ImplicitVRLittleEndian
 from pynetdicom import AE
-from pynetdicom.presentation import AllStoragePresentationContexts
 from pynetdicom.status import code_to_category
 
 
 def find_dicom_files(folder: Path) -> list[Path]:
     """Return .dcm files under folder, sorted by name for stable ordering."""
     return sorted(p for p in folder.rglob("*.dcm") if p.is_file())
+
+
+def requested_contexts(files: list[Path], limit: int = 128) -> dict[str, list[str]]:
+    """Map each SOP Class UID in ``files`` to the transfer syntaxes to propose:
+    the file's own syntax plus the two uncompressed little-endian ones."""
+    contexts: dict[str, list[str]] = {}
+    for path in files:
+        try:
+            ds = dcmread(path, stop_before_pixels=True)
+        except (InvalidDicomError, OSError):
+            continue
+        sop_class = str(getattr(ds, "SOPClassUID", "") or "")
+        if not sop_class:
+            continue
+        syntaxes = contexts.setdefault(
+            sop_class, [ExplicitVRLittleEndian, ImplicitVRLittleEndian]
+        )
+        ts = getattr(getattr(ds, "file_meta", None), "TransferSyntaxUID", None)
+        if ts and str(ts) not in syntaxes:
+            syntaxes.insert(0, str(ts))
+        if len(contexts) >= limit:
+            break
+    return contexts
+
+
+def send_files(
+    files: list[Path], host: str, port: int, called_aet: str, calling_aet: str
+) -> tuple[int, int]:
+    """C-STORE ``files`` over one association; return ``(sent, failed)``.
+
+    Returns ``(-1, len(files))`` when the association cannot be established.
+    """
+    ae = AE(ae_title=calling_aet)
+    # Propose only the storage SOP classes these files use (a CT scan has one).
+    # Proposing every standard class exceeds the 128-context limit in current
+    # pynetdicom releases.
+    for sop_class, syntaxes in requested_contexts(files).items():
+        ae.add_requested_context(sop_class, syntaxes)
+    print(f"Connecting to {called_aet}@{host}:{port} as {calling_aet} ...")
+    assoc = ae.associate(host, port, ae_title=called_aet)
+    if not assoc.is_established:
+        print("error: association rejected or aborted; is Orthanc running?", file=sys.stderr)
+        return -1, len(files)
+
+    sent = 0
+    failed = 0
+    try:
+        for i, path in enumerate(files, start=1):
+            try:
+                ds = dcmread(path)
+            except (InvalidDicomError, OSError) as exc:
+                failed += 1
+                print(f"[{i}/{len(files)}] {path.name}: skipped (not readable DICOM: {exc})")
+                continue
+
+            status = assoc.send_c_store(ds)
+            if status and status.Status == 0x0000:
+                sent += 1
+                print(f"[{i}/{len(files)}] {path.name}: stored")
+            else:
+                failed += 1
+                if status:
+                    category = code_to_category(status.Status)
+                    print(f"[{i}/{len(files)}] {path.name}: failed (0x{status.Status:04x} {category})")
+                else:
+                    print(f"[{i}/{len(files)}] {path.name}: failed (no response / connection lost)")
+    finally:
+        assoc.release()
+
+    return sent, failed
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -73,41 +143,11 @@ def main(argv: list[str]) -> int:
         print(f"error: no .dcm files found under {args.folder}", file=sys.stderr)
         return 1
 
-    ae = AE(ae_title=args.calling_aet)
-    # Propose every standard storage SOP class so any CT slice is accepted.
-    ae.requested_contexts = AllStoragePresentationContexts
-
-    print(f"Connecting to {args.called_aet}@{args.host}:{args.port} as {args.calling_aet} ...")
-    assoc = ae.associate(args.host, args.port, ae_title=args.called_aet)
-    if not assoc.is_established:
-        print("error: association rejected or aborted; is Orthanc running?", file=sys.stderr)
+    sent, failed = send_files(
+        files, args.host, args.port, args.called_aet, args.calling_aet
+    )
+    if sent < 0:
         return 1
-
-    sent = 0
-    failed = 0
-    try:
-        for i, path in enumerate(files, start=1):
-            try:
-                ds = dcmread(path)
-            except (InvalidDicomError, OSError) as exc:
-                failed += 1
-                print(f"[{i}/{len(files)}] {path.name}: skipped (not readable DICOM: {exc})")
-                continue
-
-            status = assoc.send_c_store(ds)
-            if status and status.Status == 0x0000:
-                sent += 1
-                print(f"[{i}/{len(files)}] {path.name}: stored")
-            else:
-                failed += 1
-                if status:
-                    category = code_to_category(status.Status)
-                    print(f"[{i}/{len(files)}] {path.name}: failed (0x{status.Status:04x} {category})")
-                else:
-                    print(f"[{i}/{len(files)}] {path.name}: failed (no response / connection lost)")
-    finally:
-        assoc.release()
-
     print(f"Done: {sent} stored, {failed} failed, {len(files)} total.")
     return 0 if failed == 0 else 1
 

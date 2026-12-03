@@ -30,6 +30,7 @@ from dicom_mcp.clients import (
     GetClient,
     HttpError,
     OrthancClient,
+    UnreachableError,
     hu_statistics,
 )
 from dicom_mcp.config import Config, MissingConfigError, load_config
@@ -84,11 +85,37 @@ def _backend_request_failed(error: HttpError) -> dict:
     )
 
 
+def _unreachable(service: str, env_var: str, error: UnreachableError) -> dict:
+    return _error(
+        f"{service.lower()}_unreachable",
+        f"Cannot reach {service} at {error.url} ({error.reason}). Check that it "
+        f"is running and that {env_var} points at it.",
+    )
+
+
+def _backend_unreachable(error: UnreachableError) -> dict:
+    return _unreachable("Backend", "PHANTOMSCAN_BACKEND_URL", error)
+
+
+def _orthanc_unreachable(error: UnreachableError) -> dict:
+    return _unreachable("Orthanc", "PROVENANCE_ORTHANC_BASE_URL", error)
+
+
+def _orthanc_request_failed(error: HttpError) -> dict:
+    hint = " (check ORTHANC_USERNAME / ORTHANC_PASSWORD)" if error.status_code in (401, 403) else ""
+    return _error(
+        "orthanc_request_failed",
+        f"Orthanc request to {error.url} failed with HTTP {error.status_code}{hint}",
+    )
+
+
 @mcp_app.tool()
 def list_scans() -> dict:
     """List available scans with id, name, slice count, and seal status."""
     try:
         scans = _backend.list_scans()
+    except UnreachableError as error:
+        return _backend_unreachable(error)
     except HttpError as error:
         return _backend_request_failed(error)
     return {
@@ -109,6 +136,8 @@ def verify_scan(scan_id: str) -> dict:
     """Report the seal verification result for a scan."""
     try:
         integrity = _backend.get_integrity(scan_id)
+    except UnreachableError as error:
+        return _backend_unreachable(error)
     except HttpError as error:
         if error.status_code == 404:
             return _scan_not_found(scan_id)
@@ -132,14 +161,23 @@ def _select_slice(scan_id: str, k: int) -> tuple[str | None, dict | None]:
     """
     try:
         instance_ids = _orthanc.series_instance_ids(scan_id)
-    except HttpError:
-        return None, _scan_not_found(scan_id)
+    except UnreachableError as error:
+        return None, _orthanc_unreachable(error)
+    except HttpError as error:
+        if error.status_code == 404:
+            return None, _scan_not_found(scan_id)
+        return None, _orthanc_request_failed(error)
     count = len(instance_ids)
     if count == 0:
         return None, _scan_not_found(scan_id)
     if k < 0 or k >= count:
         return None, _slice_index_out_of_range(k, count)
-    ordered = _orthanc.ordered_instance_ids(scan_id)
+    try:
+        ordered = _orthanc.ordered_instance_ids(scan_id)
+    except UnreachableError as error:
+        return None, _orthanc_unreachable(error)
+    except HttpError as error:
+        return None, _orthanc_request_failed(error)
     return ordered[k], None
 
 
@@ -149,7 +187,12 @@ def read_tags(scan_id: str, k: int) -> dict:
     instance_id, error = _select_slice(scan_id, k)
     if error is not None:
         return error
-    tags = _orthanc.instance_tags(instance_id)
+    try:
+        tags = _orthanc.instance_tags(instance_id)
+    except UnreachableError as error:
+        return _orthanc_unreachable(error)
+    except HttpError as error:
+        return _orthanc_request_failed(error)
     return {"tags": deidentify(tags)}
 
 
@@ -159,7 +202,12 @@ def slice_stats(scan_id: str, k: int) -> dict:
     instance_id, error = _select_slice(scan_id, k)
     if error is not None:
         return error
-    stored, slope, intercept = _orthanc.instance_rescale(instance_id)
+    try:
+        stored, slope, intercept = _orthanc.instance_rescale(instance_id)
+    except UnreachableError as error:
+        return _orthanc_unreachable(error)
+    except HttpError as error:
+        return _orthanc_request_failed(error)
     stats = hu_statistics(stored, slope, intercept)
     return {
         "mean_hu": stats.mean_hu,

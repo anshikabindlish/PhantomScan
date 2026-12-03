@@ -1,0 +1,26 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "SealAndVerifyWithOneKey",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Sign",
+        "kms:Verify",
+        "kms:GetPublicKey"
+      ],
+      "Resource": "arn:aws:kms:REGION:ACCOUNT_ID:key/KEY_ID"
+    },
+    {
+      "Sid": "PlainEnglishReport",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel"
+      ],
+      "Resource": [
+        "arn:aws:bedrock:*::foundation-model/MODEL_ID",
+        "arn:aws:bedrock:REGION:ACCOUNT_ID:inference-profile/INFERENCE_PROFILE_ID"
+      ]
+    }
+  ]
+}

@@ -26,6 +26,8 @@ _PROVENANCE_VARS = [
     "PROVENANCE_LEDGER_PATH",
     "PROVENANCE_POLL_STATE_PATH",
     "PROVENANCE_POLL_INTERVAL_SECONDS",
+    "PROVENANCE_SIGNER",
+    "PROVENANCE_SIGNING_KEY_PATH",
 ]
 
 
@@ -57,9 +59,17 @@ def test_values_come_from_env(monkeypatch):
     assert settings.poll_interval_seconds == 30.0
 
 
-def test_kms_key_id_is_required(monkeypatch):
+def test_kms_key_id_is_required_for_kms_signer(monkeypatch):
+    monkeypatch.setenv("PROVENANCE_SIGNER", "kms")
     with pytest.raises(ValidationError):
         ProvenanceSettings(_env_file=None)
+
+
+def test_local_signer_is_the_free_default(monkeypatch):
+    settings = ProvenanceSettings(_env_file=None)
+    assert settings.signer == "local"
+    assert settings.kms_key_id is None
+    assert settings.resolved_signing_key_path.name == "signing_key.pem"
 
 
 def test_defaults_contain_no_secret(monkeypatch):

@@ -272,7 +272,7 @@
         ]
       },
       "ai": {
-        "status": "ok",
+        "status": "experimental",
         "score": 0.71,
         "box": {
           "i0": 12,
@@ -284,7 +284,7 @@
         }
       },
       "has_mask": true,
-      "report": "No seal on this scan; signature verification was not possible. Physics check flagged slices 22-24 as suspicious. AI (ok) localized a suspicious region at voxel box i[12-26] j[14-28] k[20-27] (score 0.71). Research demo. Not for clinical use."
+      "report": "No seal on this scan; signature verification was not possible. Physics check flagged slices 22-24 as suspicious. AI (experimental) localized a suspicious region at voxel box i[12-26] j[14-28] k[20-27] (score 0.71). Research demo. Not for clinical use."
     }
   }
 ]

@@ -7,7 +7,7 @@ services:
       - "4242:4242"   # DICOM (C-STORE, C-FIND, ...)
     environment:
       # AE title the SCP answers to; senders must use this as called AE title.
-      DICOM_AET: PHANTOMSCAN
+      ORTHANC__DICOM_AET: PHANTOMSCAN
       # Basic auth for the REST API, taken from the shell/.env, never baked in.
       ORTHANC__REGISTERED_USERS: |
         {"${ORTHANC_USERNAME}": "${ORTHANC_PASSWORD}"}
@@ -19,6 +19,42 @@ services:
       ORTHANC__DICOM_UNKNOWN_SOP_CLASS_ACCEPTED: "true"
     volumes:
       - orthanc-data:/var/lib/orthanc/db
+
+  # Track 1 seal poller: `python -m provenance`. Watches Orthanc's change log
+  # and seals every new instance into the provenance ledger. Reads only
+  # PROVENANCE_* from the shell/.env; no secret is baked into the image.
+  # Research demo. Not for clinical use.
+  sealer:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      - orthanc
+    environment:
+      # Reach Orthanc over the compose network, not localhost.
+      PROVENANCE_ORTHANC_BASE_URL: "http://orthanc:8042"
+      PROVENANCE_ORTHANC_USERNAME: "${ORTHANC_USERNAME}"
+      PROVENANCE_ORTHANC_PASSWORD: "${ORTHANC_PASSWORD}"
+      # Free local signer by default: the key file is created in /data, i.e.
+      # backend/data/signing_key.pem on the host, which the API reads too.
+      PROVENANCE_SIGNER: "${PROVENANCE_SIGNER:-local}"
+      PROVENANCE_SIGNING_KEY_PATH: "/data/signing_key.pem"
+      # Only for PROVENANCE_SIGNER=kms (supplied via the shell/.env, never baked in).
+      PROVENANCE_KMS_KEY_ID: "${PROVENANCE_KMS_KEY_ID:-}"
+      PROVENANCE_AWS_REGION: "${PROVENANCE_AWS_REGION:-us-east-1}"
+      # AWS credentials for KMS come from the environment, never baked in.
+      AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"
+      AWS_SECRET_ACCESS_KEY: "${AWS_SECRET_ACCESS_KEY:-}"
+      AWS_SESSION_TOKEN: "${AWS_SESSION_TOKEN:-}"
+      # Ledger and poll-state DBs live in backend/data/ on the host (bind mount),
+      # so seals survive restarts AND the API running on the host reads the same
+      # ledger: with PROVENANCE_LEDGER_PATH=data/provenance_ledger.db in .env the
+      # API resolves it to backend/data/provenance_ledger.db, i.e. this file.
+      PROVENANCE_LEDGER_PATH: "/data/provenance_ledger.db"
+      PROVENANCE_POLL_STATE_PATH: "/data/provenance_poll_state.db"
+      PROVENANCE_POLL_INTERVAL_SECONDS: "${PROVENANCE_POLL_INTERVAL_SECONDS:-10}"
+    volumes:
+      - ./backend/data:/data
 
 volumes:
   orthanc-data:

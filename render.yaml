@@ -1,0 +1,26 @@
+# Free always-on demo API on Render (https://render.com, free plan, no card).
+# Serves the committed fixture scans: no Orthanc, no AWS, no secrets.
+# Research demo. Not for clinical use.
+#
+# Render dashboard -> New -> Blueprint -> pick this repo. FRONTEND_PROD_URL
+# below is the frontend's Vercel URL (CORS); change it here if that URL changes.
+services:
+  - type: web
+    name: phantomscan-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /openapi.json
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: SOURCE_MODE
+        value: fixture
+      - key: ML_AI_MODE
+        value: "off"
+      # The deployed frontend (Neel's Vercel project), allowed by CORS.
+      - key: FRONTEND_PROD_URL
+        value: https://phantomscan.vercel.app

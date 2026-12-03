@@ -133,3 +133,84 @@ mean HU after:   -262.30
 re-stored as:    Orthanc instance 9ac3...71
 NOTE: the slice was NOT re-signed; a sealed scan will now fail signature verification.
 ```
+
+## 5. Seal new scans (Track 1 poller)
+
+The `sealer` service runs `python -m provenance`, which watches Orthanc's change
+log and seals every new instance into the provenance ledger (SHA-256 digest +
+AWS KMS signature). It reads only `PROVENANCE_*` from the environment; no secret
+is baked into the image.
+
+> Research demo. Not for clinical use. Use public datasets only.
+
+### Configure
+
+Set these in `.env` (see `.env.example`):
+
+- `PROVENANCE_KMS_KEY_ID` — the asymmetric ECC_NIST_P256 KMS key (id or ARN).
+- `PROVENANCE_AWS_REGION` — region for the KMS client.
+- `ORTHANC_USERNAME` / `ORTHANC_PASSWORD` — Orthanc REST basic auth (the service
+  maps these onto `PROVENANCE_ORTHANC_USERNAME` / `PROVENANCE_ORTHANC_PASSWORD`).
+- `PROVENANCE_POLL_INTERVAL_SECONDS` — seconds between polls (default `10`).
+
+AWS credentials for KMS come from the environment (`AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, and `AWS_SESSION_TOKEN` for temporary credentials).
+
+### Run under Docker Compose
+
+From the repo root:
+
+```sh
+docker compose up -d sealer
+```
+
+This builds `backend/Dockerfile`, waits for `orthanc`, and loops `poll_once`
+every `PROVENANCE_POLL_INTERVAL_SECONDS`, logging one line per sealed slice. A
+transient Orthanc error is logged and retried on the next tick; the service does
+not crash on it. The ledger and poll-state SQLite files live in `backend/data/`
+on the host, bind-mounted at `/data` in the container, so seals and poll progress
+survive restarts. Keep `PROVENANCE_LEDGER_PATH=data/provenance_ledger.db` in
+`.env`: the API resolves relative paths against `backend/`, so the API on the
+host and the sealer in Docker read and write the one ledger file.
+
+Follow the logs:
+
+```sh
+docker compose logs -f sealer
+```
+
+### Run directly (one-shot or local loop)
+
+From `backend/` (so the `provenance` package resolves), with the same
+`PROVENANCE_*` environment:
+
+```sh
+# Seal everything currently in the change log once, then exit:
+python -m provenance --once
+
+# Or run the continuous loop (Ctrl-C to stop):
+python -m provenance
+```
+
+Relative ledger/poll-state paths resolve against `backend/`, so a local run and
+the API share the same ledger regardless of the directory you launch from.
+
+## Load and warm the demo scans
+
+`load_demo.py` sends every scan in `data/demo/demo.yaml` to Orthanc, waits for
+the sealer to seal them, then requests each scan's integrity, volume and mask
+once so the slow first-time analysis is cached before anyone opens the viewer.
+It is safe to re-run. The deploy compose file runs it as the one-shot
+`demo-loader` service.
+
+```sh
+python scripts/load_demo.py                       # local: API on :8000, Orthanc on :4242
+python scripts/load_demo.py --api http://api:8000 --orthanc-host orthanc
+```
+
+The demo.yaml paths are relative to the repo root, or to `DEMO_DATA_ROOT` when
+set. Put the three CT-GAN scans at `data/ctgan/scans/exp1/{1356,4142,1779}`
+(public CT-GAN dataset, UCI #520). It ends by printing each scan's API id, which
+is also the Orthanc series id that `tamper_slice.py` takes.
+
+> Research demo. Not for clinical use. Public CT-GAN scans only.

@@ -10,3 +10,5 @@ numpy
 httpx
 pydantic
 pydantic-settings
+scipy
+scikit-learn

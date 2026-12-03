@@ -1,0 +1,125 @@
+# PhantomScan demo deployment: one EC2 instance, Docker Compose.
+# Research demo. Not for clinical use.
+#
+# Run from the repo root:
+#   docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build
+#
+# Only Caddy (80/443) is published to the internet. Orthanc's REST API and DICOM
+# port, the API's port 8000 and the sealer stay on the private compose network.
+# AWS access comes from the instance's IAM role (no access keys on the server);
+# see deploy/README.md for the role, the metadata hop limit and the .env values.
+
+services:
+  orthanc:
+    image: orthancteam/orthanc
+    restart: unless-stopped
+    environment:
+      ORTHANC__DICOM_AET: PHANTOMSCAN
+      ORTHANC__REGISTERED_USERS: |
+        {"${ORTHANC_USERNAME:?set ORTHANC_USERNAME in .env}": "${ORTHANC_PASSWORD:?set ORTHANC_PASSWORD in .env}"}
+      ORTHANC__AUTHENTICATION_ENABLED: "true"
+      ORTHANC__REMOTE_ACCESS_ALLOWED: "true"
+      ORTHANC__DICOM_ALWAYS_ALLOW_STORE: "true"
+      ORTHANC__DICOM_UNKNOWN_SOP_CLASS_ACCEPTED: "true"
+    # Not published publicly. For the Orthanc web UI, use an SSH tunnel:
+    #   ssh -L 8042:127.0.0.1:8042 ec2-user@<host>
+    ports:
+      - "127.0.0.1:8042:8042"
+    volumes:
+      - orthanc-data:/var/lib/orthanc/db
+
+  sealer:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    depends_on:
+      - orthanc
+    environment: &provenance_env
+      PROVENANCE_ORTHANC_BASE_URL: "http://orthanc:8042"
+      PROVENANCE_ORTHANC_USERNAME: "${ORTHANC_USERNAME}"
+      PROVENANCE_ORTHANC_PASSWORD: "${ORTHANC_PASSWORD}"
+      PROVENANCE_SIGNER: "${PROVENANCE_SIGNER:-local}"
+      PROVENANCE_SIGNING_KEY_PATH: "/data/signing_key.pem"
+      PROVENANCE_KMS_KEY_ID: "${PROVENANCE_KMS_KEY_ID:-}"
+      PROVENANCE_AWS_REGION: "${PROVENANCE_AWS_REGION:-us-east-1}"
+      AWS_REGION: "${PROVENANCE_AWS_REGION:-us-east-1}"
+      PROVENANCE_LEDGER_PATH: "/data/provenance_ledger.db"
+      PROVENANCE_POLL_STATE_PATH: "/data/provenance_poll_state.db"
+      PROVENANCE_POLL_INTERVAL_SECONDS: "${PROVENANCE_POLL_INTERVAL_SECONDS:-5}"
+    volumes:
+      - provenance-data:/data
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - orthanc
+    environment:
+      <<: *provenance_env
+      SOURCE_MODE: live
+      ML_AI_MODE: "${ML_AI_MODE:-off}"
+      FRONTEND_PROD_URL: "${FRONTEND_PROD_URL:-}"
+      BEDROCK_MODEL_ID: "${BEDROCK_MODEL_ID:-}"
+      # Used by scripts/tamper_slice.py when run inside this container.
+      ORTHANC_USERNAME: "${ORTHANC_USERNAME}"
+      ORTHANC_PASSWORD: "${ORTHANC_PASSWORD}"
+    volumes:
+      - provenance-data:/data
+      - api-cache:/app/backend/cache
+    healthcheck:
+      # /openapi.json is cheap; /scans would analyse every scan.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=5)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
+
+  # One-shot: send the demo scans to Orthanc, wait for seals, warm the cache.
+  # Re-run any time with:
+  #   docker compose -f deploy/docker-compose.prod.yml --env-file .env run --rm demo-loader
+  demo-loader:
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    restart: "no"
+    depends_on:
+      api:
+        condition: service_healthy
+      sealer:
+        condition: service_started
+    command:
+      - python
+      - /app/scripts/load_demo.py
+      - --api
+      - http://api:8000
+      - --orthanc-host
+      - orthanc
+    environment:
+      DEMO_DATA_ROOT: /app
+    volumes:
+      # The CT-GAN demo scans, copied to the server (see deploy/README.md).
+      - ../data/ctgan:/app/data/ctgan:ro
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: "${API_DOMAIN:?set API_DOMAIN in .env, e.g. 3-90-12-34.sslip.io}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  orthanc-data:
+  provenance-data:
+  api-cache:
+  caddy-data:
+  caddy-config:
