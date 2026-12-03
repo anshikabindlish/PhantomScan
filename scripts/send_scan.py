@@ -24,14 +24,37 @@ from pathlib import Path
 
 from pydicom import dcmread
 from pydicom.errors import InvalidDicomError
+from pydicom.uid import ExplicitVRLittleEndian, ImplicitVRLittleEndian
 from pynetdicom import AE
-from pynetdicom.presentation import AllStoragePresentationContexts
 from pynetdicom.status import code_to_category
 
 
 def find_dicom_files(folder: Path) -> list[Path]:
     """Return .dcm files under folder, sorted by name for stable ordering."""
     return sorted(p for p in folder.rglob("*.dcm") if p.is_file())
+
+
+def requested_contexts(files: list[Path], limit: int = 128) -> dict[str, list[str]]:
+    """Map each SOP Class UID in ``files`` to the transfer syntaxes to propose:
+    the file's own syntax plus the two uncompressed little-endian ones."""
+    contexts: dict[str, list[str]] = {}
+    for path in files:
+        try:
+            ds = dcmread(path, stop_before_pixels=True)
+        except (InvalidDicomError, OSError):
+            continue
+        sop_class = str(getattr(ds, "SOPClassUID", "") or "")
+        if not sop_class:
+            continue
+        syntaxes = contexts.setdefault(
+            sop_class, [ExplicitVRLittleEndian, ImplicitVRLittleEndian]
+        )
+        ts = getattr(getattr(ds, "file_meta", None), "TransferSyntaxUID", None)
+        if ts and str(ts) not in syntaxes:
+            syntaxes.insert(0, str(ts))
+        if len(contexts) >= limit:
+            break
+    return contexts
 
 
 def send_files(
@@ -42,8 +65,11 @@ def send_files(
     Returns ``(-1, len(files))`` when the association cannot be established.
     """
     ae = AE(ae_title=calling_aet)
-    # Propose every standard storage SOP class so any CT slice is accepted.
-    ae.requested_contexts = AllStoragePresentationContexts
+    # Propose only the storage SOP classes these files use (a CT scan has one).
+    # Proposing every standard class exceeds the 128-context limit in current
+    # pynetdicom releases.
+    for sop_class, syntaxes in requested_contexts(files).items():
+        ae.add_requested_context(sop_class, syntaxes)
     print(f"Connecting to {called_aet}@{host}:{port} as {calling_aet} ...")
     assoc = ae.associate(host, port, ae_title=called_aet)
     if not assoc.is_established:

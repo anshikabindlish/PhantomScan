@@ -94,6 +94,9 @@ def wait_for_api(api: str, timeout: float) -> None:
         try:
             http_get(f"{api}/scans", timeout=600)
             return
+        except urllib.error.HTTPError as exc:
+            # The API is up but failing: retrying will not help.
+            raise SystemExit(f"error: API at {api} answered HTTP {exc.code}; check its log")
         except (urllib.error.URLError, OSError) as exc:
             if time.monotonic() > deadline:
                 raise SystemExit(f"error: API at {api} not reachable: {exc}")
