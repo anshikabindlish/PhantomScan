@@ -47,7 +47,8 @@ class Settings(BaseSettings):
     ledger_path: str = "provenance_ledger.db"
 
     # ML AI mode passed to ``ml.analyze`` (off / experimental / ok).
-    ml_ai_mode: Literal["off", "experimental", "ok"] = "experimental"
+    # Demo default: physics only. The noise classifier still false-alarms on whole scans.
+    ml_ai_mode: Literal["off", "experimental", "ok"] = "off"
 
     # Per-scan cache (gitignored) for assembled volumes, masks, and findings so
     # each scan is assembled and analysed once.
