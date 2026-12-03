@@ -1,0 +1,72 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Initialise Next.js project and shared TypeScript types": [
+      {
+        "executionId": "1c63e7ef-7347-4e45-8ca3-53dd3f1ebd3b",
+        "chatSessionId": "sess_2c644e16-b19b-4817-8853-42d4009c8074",
+        "timestamp": 1796252103519
+      },
+      {
+        "executionId": "1c63e7ef-7347-4e45-8ca3-53dd3f1ebd3b",
+        "chatSessionId": "sess_2c644e16-b19b-4817-8853-42d4009c8074",
+        "timestamp": 1796252353594
+      }
+    ],
+    "2. Implement the typed API client and mock API": [
+      {
+        "executionId": "93c49394-f6c9-45d6-90d4-792f36a75e33",
+        "chatSessionId": "sess_c288af72-1424-4658-a3ef-38857298075f",
+        "timestamp": 1796253016396
+      }
+    ],
+    "2.1 Create `frontend/lib/api.ts` with `listScans`, `getIntegrity`, `volumeUrl`, `maskUrl`, and `ApiError`; throw a configuration error at module load if `NEXT_PUBLIC_API_URL` is unset.": [
+      {
+        "executionId": "6dcb6668-d255-4112-ac3a-39262c7b0571",
+        "chatSessionId": "sess_778c9ef2-104c-4a36-8e39-8681dd8aa58f",
+        "timestamp": 1796253073168
+      },
+      {
+        "executionId": "6dcb6668-d255-4112-ac3a-39262c7b0571",
+        "chatSessionId": "sess_778c9ef2-104c-4a36-8e39-8681dd8aa58f",
+        "timestamp": 1796253115176
+      }
+    ],
+    "3. Build shared UI components: SafetyBanner, StatusBadge, ErrorMessage": [
+      {
+        "executionId": "50b5100e-2398-4d8c-8d6d-3b8eb7e96b6c",
+        "chatSessionId": "sess_29882bcf-0b16-4a40-96a4-5a39054af025",
+        "timestamp": 1796255971284
+      },
+      {
+        "executionId": "50b5100e-2398-4d8c-8d6d-3b8eb7e96b6c",
+        "chatSessionId": "sess_29882bcf-0b16-4a40-96a4-5a39054af025",
+        "timestamp": 1796256115268
+      }
+    ],
+    "5. Build custom data-fetching hooks": [
+      {
+        "executionId": "22a4699f-1a4a-4a7c-89a2-88f1f7b0d570",
+        "chatSessionId": "sess_97dfcfa9-f022-4957-99f3-e66f93deabb3",
+        "timestamp": 1796256582721
+      },
+      {
+        "executionId": "22a4699f-1a4a-4a7c-89a2-88f1f7b0d570",
+        "chatSessionId": "sess_97dfcfa9-f022-4957-99f3-e66f93deabb3",
+        "timestamp": 1796256620496
+      }
+    ],
+    "6. Build the root layout and scan list page (Phase A)": [
+      {
+        "executionId": "dc1f0ace-c183-412d-b97e-b18a9dcf3fe4",
+        "chatSessionId": "sess_1b8ed9ce-9a3e-4c4d-907b-7871fa5c268d",
+        "timestamp": 1796256674504
+      },
+      {
+        "executionId": "dc1f0ace-c183-412d-b97e-b18a9dcf3fe4",
+        "chatSessionId": "sess_1b8ed9ce-9a3e-4c4d-907b-7871fa5c268d",
+        "timestamp": 1796256769310
+      }
+    ]
+  }
+}
