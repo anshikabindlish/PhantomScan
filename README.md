@@ -48,6 +48,13 @@ The sealer container and the API share one ledger in `backend/data/`
 (`PROVENANCE_LEDGER_PATH=data/provenance_ledger.db`). After tampering, the scan reports
 `signed_tampered` with the edited slice listed.
 
+## Deploy
+
+The public demo runs on one EC2 instance with Docker Compose, with Caddy for HTTPS
+and an IAM role instead of access keys. [deploy/README.md](deploy/README.md) has
+every command and a cost estimate (about $1.25/day). `scripts/load_demo.py` loads
+and warms the demo scans on startup.
+
 ## Environment
 
 All settings come from environment variables. [.env.example](.env.example) lists each one with
