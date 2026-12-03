@@ -79,8 +79,8 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
   - [ ]* 6.5 Write example test for scan row click navigation: clicking a row calls `router.push('/scans/[id]')`.
     - **Validates: Requirements 4.4**
 
-- [ ] 7. Build the SliceBar component
-  - [ ] 7.1 Create `frontend/components/SliceBar.tsx` with props `{ sliceCount, tamperedSlices, suspiciousSlices, activeIndex, onSelect }`; render `sliceCount` tick `<button>` elements in a horizontally scrollable flex container; apply red to tampered indices, amber to suspicious-only indices, neutral grey otherwise; mark the active tick with a distinct style.
+- [x] 7. Build the SliceBar component
+  - [x] 7.1 Create `frontend/components/SliceBar.tsx` with props `{ sliceCount, tamperedSlices, suspiciousSlices, activeIndex, onSelect }`; render `sliceCount` tick `<button>` elements in a horizontally scrollable flex container; apply red to tampered indices, amber to suspicious-only indices, neutral grey otherwise; mark the active tick with a distinct style.
     - _Requirements: 6.4, 6.5, 6.6, 6.7_
 
   - [ ]* 7.2 Write property test for SliceBar tick count (Property 6)
@@ -95,15 +95,15 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
     - **Property 8: SliceBar click sets active index** — clicking the tick at index k calls `onSelect(k)` for any valid k.
     - **Validates: Requirements 6.7**
 
-- [ ] 8. Build the left panel
-  - [ ] 8.1 Create `frontend/components/LeftPanel.tsx` that accepts an `IntegrityReport` and renders: `<StatusBadge>`, labelled `seal.checked_slices` count, the tampered slice index list (only when `status === 'signed_tampered'`), and `<SliceBar>` wired to the active slice state via props `activeIndex` and `onSelect`.
+- [x] 8. Build the left panel
+  - [x] 8.1 Create `frontend/components/LeftPanel.tsx` that accepts an `IntegrityReport` and renders: `<StatusBadge>`, labelled `seal.checked_slices` count, the tampered slice index list (only when `status === 'signed_tampered'`), and `<SliceBar>` wired to the active slice state via props `activeIndex` and `onSelect`.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
 
   - [ ]* 8.2 Write property test for left panel tampered slice list completeness (Property 9)
     - **Property 9: Left panel tampered slice list completeness** — for any `IntegrityReport` with `status === 'signed_tampered'`, every index in `seal.tampered_slices` appears in the rendered panel text.
     - **Validates: Requirements 6.3**
 
-- [ ] 9. Build the physics chart and right panel
+- [x] 9. Build the physics chart and right panel
   - [ ] 9.1 Install Recharts (`npm install recharts`) and create `frontend/components/PhysicsChart.tsx` rendering `physics.slice_scores` as a `<LineChart>` with slice index on x and score on y; use `<ReferenceDot>` to highlight indices in `physics.suspicious_slices` with an amber dot.
     - _Requirements: 8.1, 8.2_
 
@@ -133,7 +133,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
 - [ ] 10. Checkpoint — Ensure all tests pass, ask the user if questions arise.
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 11. Wire the scan detail page (Phase A complete)
+- [x] 11. Wire the scan detail page (Phase A complete)
   - [ ] 11.1 Create `frontend/components/CentrePanel.tsx` as a Phase A placeholder that displays a "3D Viewer — Phase B" message and accepts `activeSliceIndex` and `onSliceChange` props for future wiring.
     - _Requirements: 5.1, 5.3_
 

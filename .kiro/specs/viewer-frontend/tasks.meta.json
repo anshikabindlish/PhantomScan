@@ -67,6 +67,73 @@
         "chatSessionId": "sess_1b8ed9ce-9a3e-4c4d-907b-7871fa5c268d",
         "timestamp": 1796256769310
       }
+    ],
+    "7. Build the SliceBar component": [
+      {
+        "executionId": "2d9c44fe-0890-484d-ae4d-d16e4cebef2d",
+        "chatSessionId": "sess_c5f7ad0b-4307-4ec2-9641-6e7a7fdac98e",
+        "timestamp": 1796259232938
+      },
+      {
+        "executionId": "2d9c44fe-0890-484d-ae4d-d16e4cebef2d",
+        "chatSessionId": "sess_c5f7ad0b-4307-4ec2-9641-6e7a7fdac98e",
+        "timestamp": 1796259271773
+      }
+    ],
+    "7.1 Create `frontend/components/SliceBar.tsx` with props `{ sliceCount, tamperedSlices, suspiciousSlices, activeIndex, onSelect }`; render `sliceCount` tick `<button>` elements in a horizontally scrollable flex container; apply red to tampered indices, amber to suspicious-only indices, neutral grey otherwise; mark the active tick with a distinct style.": [
+      {
+        "executionId": "2d9c44fe-0890-484d-ae4d-d16e4cebef2d",
+        "chatSessionId": "sess_c5f7ad0b-4307-4ec2-9641-6e7a7fdac98e",
+        "timestamp": 1796259241120
+      },
+      {
+        "executionId": "2d9c44fe-0890-484d-ae4d-d16e4cebef2d",
+        "chatSessionId": "sess_c5f7ad0b-4307-4ec2-9641-6e7a7fdac98e",
+        "timestamp": 1796259271718
+      }
+    ],
+    "8.1 Create `frontend/components/LeftPanel.tsx` that accepts an `IntegrityReport` and renders: `<StatusBadge>`, labelled `seal.checked_slices` count, the tampered slice index list (only when `status === 'signed_tampered'`), and `<SliceBar>` wired to the active slice state via props `activeIndex` and `onSelect`.": [
+      {
+        "executionId": "6e48cd00-ad01-4e9a-b502-658385617747",
+        "chatSessionId": "sess_8f324908-fb52-4cbf-9e9e-41c1ae064874",
+        "timestamp": 1796259403288
+      },
+      {
+        "executionId": "6e48cd00-ad01-4e9a-b502-658385617747",
+        "chatSessionId": "sess_8f324908-fb52-4cbf-9e9e-41c1ae064874",
+        "timestamp": 1796259458258
+      }
+    ],
+    "8. Build the left panel": [
+      {
+        "executionId": "6e48cd00-ad01-4e9a-b502-658385617747",
+        "chatSessionId": "sess_8f324908-fb52-4cbf-9e9e-41c1ae064874",
+        "timestamp": 1796259458295
+      }
+    ],
+    "9. Build the physics chart and right panel": [
+      {
+        "executionId": "49759bc2-97ef-4ba1-b311-7e7716eff0fe",
+        "chatSessionId": "sess_cf72afb3-ba0f-4b6e-922a-cb2747605f34",
+        "timestamp": 1796259537656
+      },
+      {
+        "executionId": "49759bc2-97ef-4ba1-b311-7e7716eff0fe",
+        "chatSessionId": "sess_cf72afb3-ba0f-4b6e-922a-cb2747605f34",
+        "timestamp": 1796259642617
+      }
+    ],
+    "11. Wire the scan detail page (Phase A complete)": [
+      {
+        "executionId": "6e539b8c-288e-4014-89e5-e01f8a2fd798",
+        "chatSessionId": "sess_2edc6566-30b4-402f-86f8-a0b022611e0d",
+        "timestamp": 1796259845350
+      },
+      {
+        "executionId": "6e539b8c-288e-4014-89e5-e01f8a2fd798",
+        "chatSessionId": "sess_2edc6566-30b4-402f-86f8-a0b022611e0d",
+        "timestamp": 1796260041303
+      }
     ]
   }
 }
