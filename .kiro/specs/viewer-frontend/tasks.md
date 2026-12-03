@@ -79,8 +79,8 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
   - [ ]* 6.5 Write example test for scan row click navigation: clicking a row calls `router.push('/scans/[id]')`.
     - **Validates: Requirements 4.4**
 
-- [ ] 7. Build the SliceBar component
-  - [ ] 7.1 Create `frontend/components/SliceBar.tsx` with props `{ sliceCount, tamperedSlices, suspiciousSlices, activeIndex, onSelect }`; render `sliceCount` tick `<button>` elements in a horizontally scrollable flex container; apply red to tampered indices, amber to suspicious-only indices, neutral grey otherwise; mark the active tick with a distinct style.
+- [x] 7. Build the SliceBar component
+  - [x] 7.1 Create `frontend/components/SliceBar.tsx` with props `{ sliceCount, tamperedSlices, suspiciousSlices, activeIndex, onSelect }`; render `sliceCount` tick `<button>` elements in a horizontally scrollable flex container; apply red to tampered indices, amber to suspicious-only indices, neutral grey otherwise; mark the active tick with a distinct style.
     - _Requirements: 6.4, 6.5, 6.6, 6.7_
 
   - [ ]* 7.2 Write property test for SliceBar tick count (Property 6)
