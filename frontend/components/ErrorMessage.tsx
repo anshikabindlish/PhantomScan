@@ -12,7 +12,7 @@ export function ErrorMessage({ error, onRetry }: Props) {
       : 'Unable to reach the server. Check your connection.';
 
   return (
-    <div className="flex flex-col items-start gap-2 rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+    <div className="flex flex-col items-start gap-2 rounded-md border border-red-700 bg-gray-900 p-4 text-sm text-gray-100">
       <p>{message}</p>
       <button
         onClick={onRetry}

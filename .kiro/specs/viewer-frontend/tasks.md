@@ -62,7 +62,7 @@ Build the PhantomScan viewer as a Next.js 14 (App Router) + TypeScript applicati
   - [ ]* 5.3 Write example tests for retry behaviour: calling `retry()` after a failed fetch invokes the API function again.
     - **Validates: Requirements 9.4**
 
-- [ ] 6. Build the root layout and scan list page (Phase A)
+- [x] 6. Build the root layout and scan list page (Phase A)
   - [ ] 6.1 Update `frontend/app/layout.tsx` to render `<SafetyBanner />` above `{children}`, adding top padding so content is not hidden beneath the banner.
     - _Requirements: 3.1, 3.2_
 
