@@ -178,15 +178,16 @@ class LiveSource(ScanSource):
     def _scan_name(self, series_id: str) -> str:
         """A non-PHI display name for the scan.
 
-        Falls back to the series resource id; SeriesDescription is used only
+        Falls back to "CT series" plus the start of the series resource id;
+        SeriesDescription is used only
         when present and never a patient-identifying tag.
         """
         try:
             info = self._orthanc.get_series(series_id)
         except Exception:
-            return series_id
+            return f"CT series {series_id[:8]}"
         desc = (info.get("MainDicomTags") or {}).get("SeriesDescription")
-        return desc or series_id
+        return desc or f"CT series {series_id[:8]}"
 
     # -- seal (task 11.1) --------------------------------------------------
 
