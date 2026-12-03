@@ -35,8 +35,12 @@ services:
       PROVENANCE_ORTHANC_BASE_URL: "http://orthanc:8042"
       PROVENANCE_ORTHANC_USERNAME: "${ORTHANC_USERNAME}"
       PROVENANCE_ORTHANC_PASSWORD: "${ORTHANC_PASSWORD}"
-      # KMS signing key and region (supplied via the shell/.env, never baked in).
-      PROVENANCE_KMS_KEY_ID: "${PROVENANCE_KMS_KEY_ID}"
+      # Free local signer by default: the key file is created in /data, i.e.
+      # backend/data/signing_key.pem on the host, which the API reads too.
+      PROVENANCE_SIGNER: "${PROVENANCE_SIGNER:-local}"
+      PROVENANCE_SIGNING_KEY_PATH: "/data/signing_key.pem"
+      # Only for PROVENANCE_SIGNER=kms (supplied via the shell/.env, never baked in).
+      PROVENANCE_KMS_KEY_ID: "${PROVENANCE_KMS_KEY_ID:-}"
       PROVENANCE_AWS_REGION: "${PROVENANCE_AWS_REGION:-us-east-1}"
       # AWS credentials for KMS come from the environment, never baked in.
       AWS_ACCESS_KEY_ID: "${AWS_ACCESS_KEY_ID:-}"

@@ -4,7 +4,8 @@ Research demo. Not for clinical use.
 
 PhantomScan detects tampering in CT scans, such as a tumour injected into or removed from a lung scan
 after it left the scanner. **Track 1** seals every slice the moment it reaches the PACS: a SHA-256
-digest of its pixel data and identifiers is signed with an AWS KMS key (ECDSA P-256), so any later
+digest of its pixel data and identifiers is signed with an ECDSA P-256 key (a local key file by
+default, or an AWS KMS key), so any later
 edit breaks the signature and is pinpointed to the exact slices. **Track 2** covers scans that were
 never sealed: a physics check looks for breaks in the scanner's noise pattern and flags suspicious
 slices. An AI stage (noise-feature classifier) can localise the edit, but it is experimental and
@@ -14,7 +15,7 @@ with a template fallback).
 ## Architecture
 
 - **Orthanc** (`docker-compose.yml`): the PACS that receives scans over DICOM (AE title `PHANTOMSCAN`, port 4242; REST on 8042).
-- **Sealer** (`backend/provenance/`, run as `python -m provenance`): polls Orthanc's change log, signs each new slice with KMS and stores the seal in a SQLite ledger. A re-uploaded slice with a known SOPInstanceUID is never re-signed.
+- **Sealer** (`backend/provenance/`, run as `python -m provenance`): polls Orthanc's change log, signs each new slice (local key or AWS KMS) and stores the seal in a SQLite ledger. A re-uploaded slice with a known SOPInstanceUID is never re-signed.
 - **Backend API** (`backend/app/`, FastAPI): `/scans`, `/scans/{id}/integrity`, plus NRRD volume and mask endpoints. Runs in `fixture` mode (committed synthetic scans, no AWS needed) or `live` mode (Orthanc + ledger + forensics).
 - **Forensics** (`ml/`): physics check and the experimental AI stage. See [ml/MODEL_CARD.md](ml/MODEL_CARD.md).
 - **DICOM MCP server** (`mcp/dicom_mcp/`): read-only tools (`list_scans`, `verify_scan`, `read_tags`, `slice_stats`) for AI assistants. It never returns patient identifiers. Registered in `.kiro/settings/mcp.json`.
@@ -36,7 +37,7 @@ Then open http://127.0.0.1:8000/scans.
 ## Quick start: live mode
 
 ```bash
-cp .env.example .env          # fill in Orthanc credentials, KMS key id, region
+cp .env.example .env          # set ORTHANC_PASSWORD; no AWS needed (local signer)
 docker compose up -d orthanc sealer
 .venv/bin/pip install -r scripts/requirements.txt -r ml/requirements.txt
 .venv/bin/python scripts/send_scan.py path/to/scan_folder
@@ -50,20 +51,24 @@ The sealer container and the API share one ledger in `backend/data/`
 
 ## Deploy
 
-The public demo runs on one EC2 instance with Docker Compose, with Caddy for HTTPS
-and an IAM role instead of access keys. [deploy/README.md](deploy/README.md) has
-every command and a cost estimate (about $1.25/day). `scripts/load_demo.py` loads
-and warms the demo scans on startup.
+Free, with no AWS account needed. See [deploy/README.md](deploy/README.md):
+- an always-on API on Render's free plan (`render.yaml`, fixture scans)
+- the full live demo on your laptop with Docker
+- an optional free Cloudflare tunnel for a public live URL
+
+[deploy/EC2.md](deploy/EC2.md) is the optional paid route: AWS KMS on one EC2
+instance, about $1.25/day.
 
 ## Environment
 
 All settings come from environment variables. [.env.example](.env.example) lists each one with
-placeholder values. Copy it to `.env`, which is gitignored. AWS credentials for KMS and Bedrock
-come from the standard AWS environment variables, a profile, or an IAM role. They are never
+placeholder values. Copy it to `.env`, which is gitignored. The default setup needs no AWS. If you
+turn on KMS or Bedrock, AWS credentials come from the standard AWS environment variables, a profile, or an IAM role. They are never
 committed and never baked into images. Key settings:
 
 - `SOURCE_MODE`: `fixture` (default) or `live`.
-- `PROVENANCE_ORTHANC_*`, `PROVENANCE_KMS_KEY_ID`, `PROVENANCE_AWS_REGION`, `PROVENANCE_LEDGER_PATH`: shared by the sealer and the API.
+- `PROVENANCE_SIGNER`: `local` (default, free; key file `backend/data/signing_key.pem`, never committed) or `kms` (with `PROVENANCE_KMS_KEY_ID`).
+- `PROVENANCE_ORTHANC_*`, `PROVENANCE_LEDGER_PATH`: shared by the sealer and the API.
 - `ML_AI_MODE`: `off` (default), `experimental` or `ok`.
 - `BEDROCK_MODEL_ID`: leave unset to use the template report.
 

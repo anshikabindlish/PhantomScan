@@ -1,182 +1,79 @@
-# Deploying the PhantomScan demo (one EC2 instance)
+# Running and sharing the PhantomScan demo for free
 
 > Research demo. Not for clinical use. Public CT-GAN scans only.
 
-This runs Orthanc, the sealer, the integrity API, a one-shot demo loader and
-Caddy (HTTPS) on a single EC2 instance with Docker Compose.
+It costs nothing and needs no AWS account:
 
-```
-internet ──443──> Caddy ──> api:8000 ──> orthanc:8042 (private)
-                               │   └──> /data ledger (volume) <── sealer ──> orthanc
-                               └──> AWS KMS / Bedrock via the instance IAM role
-```
-
-- Only ports 80 and 443 are open to the internet. Orthanc, the API port and
-  the sealer stay on the private compose network. The Orthanc UI is reachable
-  only through an SSH tunnel.
-- There are no AWS access keys on the server. Containers get credentials from
-  the instance's IAM role, which can only call `kms:Sign`, `kms:Verify` and
-  `kms:GetPublicKey` on the one key, and `bedrock:InvokeModel` on one model.
-- Caddy accepts only GET, HEAD and OPTIONS requests. The API is read-only.
-
-Commands below use the AWS CLI from your laptop. Set these first:
-
-```bash
-export AWS_REGION=us-east-1
-export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-export KMS_KEY_ID=<your KMS key id>          # ECC_NIST_P256, SIGN_VERIFY
-export MY_IP=$(curl -s https://checkip.amazonaws.com)/32
-```
-
-## 1. IAM role for the instance
-
-Fill in `deploy/iam-policy.json`: replace `REGION`, `ACCOUNT_ID` and `KEY_ID`,
-and replace `MODEL_ID` or `INFERENCE_PROFILE_ID` with the Bedrock model you
-enabled. Delete the line you don't use.
-
-```bash
-cat > /tmp/ec2-trust.json <<'EOF'
-{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com"},"Action":"sts:AssumeRole"}]}
-EOF
-aws iam create-role --role-name phantomscan-demo --assume-role-policy-document file:///tmp/ec2-trust.json
-aws iam put-role-policy --role-name phantomscan-demo --policy-name phantomscan-kms-bedrock \
-  --policy-document file://deploy/iam-policy.json
-aws iam create-instance-profile --instance-profile-name phantomscan-demo
-aws iam add-role-to-instance-profile --instance-profile-name phantomscan-demo --role-name phantomscan-demo
-```
-
-## 2. Security group and instance
-
-```bash
-VPC_ID=$(aws ec2 describe-vpcs --filters Name=isDefault,Values=true --query 'Vpcs[0].VpcId' --output text)
-SG_ID=$(aws ec2 create-security-group --group-name phantomscan-demo \
-  --description "PhantomScan demo: HTTPS + SSH from my IP" --vpc-id $VPC_ID --query GroupId --output text)
-aws ec2 authorize-security-group-ingress --group-id $SG_ID --protocol tcp --port 80  --cidr 0.0.0.0/0
-aws ec2 authorize-security-group-ingress --group-id $SG_ID --protocol tcp --port 443 --cidr 0.0.0.0/0
-aws ec2 authorize-security-group-ingress --group-id $SG_ID --protocol tcp --port 22  --cidr $MY_IP
-
-aws ec2 create-key-pair --key-name phantomscan-demo --query KeyMaterial --output text > ~/.ssh/phantomscan-demo.pem
-chmod 600 ~/.ssh/phantomscan-demo.pem
-
-AMI=$(aws ssm get-parameter --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 \
-  --query Parameter.Value --output text)
-# Hop limit 2 lets containers (one network hop further) reach the instance role.
-aws ec2 run-instances --image-id $AMI --instance-type t3.medium --key-name phantomscan-demo \
-  --security-group-ids $SG_ID --iam-instance-profile Name=phantomscan-demo \
-  --metadata-options HttpTokens=required,HttpPutResponseHopLimit=2,HttpEndpoint=enabled \
-  --block-device-mappings 'DeviceName=/dev/xvda,Ebs={VolumeSize=30,VolumeType=gp3}' \
-  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=phantomscan-demo}]'
-```
-
-Get the public IP, then build the domain. [sslip.io](https://sslip.io) needs no
-signup: IP `3.90.12.34` becomes `3-90-12-34.sslip.io`.
-
-```bash
-IP=$(aws ec2 describe-instances --filters Name=tag:Name,Values=phantomscan-demo Name=instance-state-name,Values=running \
-  --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
-echo "API_DOMAIN=${IP//./-}.sslip.io"
-```
-
-## 3. Install Docker on the instance
-
-```bash
-ssh -i ~/.ssh/phantomscan-demo.pem ec2-user@$IP
-```
-
-On the instance:
-
-```bash
-sudo dnf install -y docker git
-sudo systemctl enable --now docker
-sudo usermod -aG docker ec2-user
-sudo mkdir -p /usr/local/lib/docker/cli-plugins
-sudo curl -sSL "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-$(uname -m)" \
-  -o /usr/local/lib/docker/cli-plugins/docker-compose
-sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
-exit   # log back in so the docker group applies
-```
-
-## 4. Code, demo scans and .env
-
-```bash
-ssh -i ~/.ssh/phantomscan-demo.pem ec2-user@$IP 'git clone https://github.com/anshikabindlish/PhantomScan.git'
-# From your laptop: copy only the three demo scans (public CT-GAN data).
-ssh -i ~/.ssh/phantomscan-demo.pem ec2-user@$IP 'mkdir -p PhantomScan/data/ctgan/scans/exp1'
-rsync -av -e "ssh -i ~/.ssh/phantomscan-demo.pem" --relative \
-  data/ctgan/scans/exp1/./1356 data/ctgan/scans/exp1/./4142 data/ctgan/scans/exp1/./1779 \
-  ec2-user@$IP:PhantomScan/data/ctgan/scans/exp1/
-```
-
-On the instance, in `~/PhantomScan`, create `.env`. It is gitignored. Do not put
-AWS keys in it.
-
-```bash
-cat > .env <<'EOF'
-ORTHANC_USERNAME=phantomscan
-ORTHANC_PASSWORD=<long random string>
-PROVENANCE_KMS_KEY_ID=<your KMS key id or ARN>
-PROVENANCE_AWS_REGION=us-east-1
-API_DOMAIN=<ip-with-dashes>.sslip.io
-FRONTEND_PROD_URL=https://<neel's app>.vercel.app
-BEDROCK_MODEL_ID=<model id or inference profile id; leave empty for the template report>
-ML_AI_MODE=off
-EOF
-chmod 600 .env
-```
-
-## 5. Start
-
-```bash
-docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build
-docker compose -f deploy/docker-compose.prod.yml --env-file .env logs -f demo-loader
-```
-
-The loader sends the 3 scans, waits for the sealer and analyses each one. It ends
-by printing every scan's id and status (first run: a few minutes). Then:
-
-```bash
-curl https://$API_DOMAIN/scans
-```
-
-Send Neel `https://<API_DOMAIN>` for `NEXT_PUBLIC_API_URL`. If his Vercel URL
-changes, update `FRONTEND_PROD_URL` and run `up -d api` again for CORS.
-
-## Demo: tamper a slice
-
-```bash
-docker compose -f deploy/docker-compose.prod.yml --env-file .env exec api \
-  python /app/scripts/tamper_slice.py <scan id> 42
-curl https://$API_DOMAIN/scans/<scan id>/integrity   # signed_tampered, slice 42
-```
-
-To reset after recording, delete the volumes and start again. This wipes Orthanc
-and the ledger:
-
-```bash
-docker compose -f deploy/docker-compose.prod.yml --env-file .env down -v
-docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d
-```
-
-## Check before submitting
-
-- Open `https://<API_DOMAIN>/scans` in a private window.
-- `sudo reboot`, wait 2 minutes, then check again. Every service has
-  `restart: unless-stopped`, and the ledger, Orthanc data and analysis cache
-  are on volumes, so scans and seals survive a restart.
-- `docker compose ... logs sealer` shows one "sealed slice" line per slice and
-  no repeated errors.
-
-## Cost (us-east-1, on-demand, approximate)
-
-| Item | Monthly | Per day |
+| Part | Where it runs | Cost |
 |---|---|---|
-| EC2 t3.medium (2 vCPU, 4 GB) | ~$30 | ~$1.00 |
-| Public IPv4 address | ~$3.65 | ~$0.12 |
-| EBS gp3 30 GB | ~$2.40 | ~$0.08 |
-| KMS key (+ a few thousand sign/verify calls) | ~$1 | ~$0.03 |
-| Bedrock reports (cached per finding set) | < $1 | cents |
-| **Total** | **~$38** | **~$1.25** |
+| Always-on API for judges and the frontend (fixture scans) | Render free plan (`render.yaml`) | $0 |
+| Full live demo: Orthanc, sealer, API, tamper | Your laptop with Docker Desktop | $0 |
+| Public URL for the live demo while you present | Cloudflare quick tunnel | $0 |
+| Slice signing | Local ECDSA P-256 key file (`PROVENANCE_SIGNER=local`) | $0 |
+| Plain-English report | Built-in template (`BEDROCK_MODEL_ID` empty) | $0 |
 
-A t3.small (2 GB) costs half as much, but analysing a full CT-GAN scan can need
-more than 2 GB of RAM. Stop or terminate the instance after judging. Your $20
-budget alert covers about two weeks of this setup.
+The local key uses the same algorithm as AWS KMS (ECDSA P-256 over the SHA-256
+digest), so seals, verification and tamper detection behave the same.
+Switching to KMS later only needs `PROVENANCE_SIGNER=kms` and a key id. See
+[EC2.md](EC2.md) for that paid route.
+
+## 1. Always-on API on Render
+
+1. Sign in at https://render.com with GitHub. The free plan needs no card.
+2. Go to **New → Blueprint** and pick the PhantomScan repo. Render reads
+   `render.yaml` and creates `phantomscan-api`.
+3. When asked for `FRONTEND_PROD_URL`, enter Neel's Vercel URL, for example
+   `https://phantomscan.vercel.app`. You can fill it in later under
+   **Environment**.
+4. After the build, open `https://phantomscan-api.onrender.com/scans`. Your URL
+   may differ. You should see 3 scans.
+
+Send Neel that URL for `NEXT_PUBLIC_API_URL`. The free plan sleeps after 15
+minutes without traffic, so the first request after that takes about a minute.
+Open the URL yourself just before judging or recording.
+
+## 2. Full live demo on your laptop
+
+One-time setup: install Docker Desktop, put the three CT-GAN scans in
+`data/ctgan/scans/exp1/{1356,4142,1779}`, then:
+
+```bash
+cp .env.example .env        # set a real ORTHANC_PASSWORD; leave the AWS lines empty
+python3 -m venv .venv
+.venv/bin/pip install -r backend/requirements.txt -r scripts/requirements.txt
+```
+
+Each time:
+
+```bash
+docker compose up -d orthanc sealer
+cd backend && SOURCE_MODE=live ../.venv/bin/uvicorn app.main:app --port 8000
+```
+
+In a second terminal:
+
+```bash
+.venv/bin/python scripts/load_demo.py
+.venv/bin/python scripts/tamper_slice.py <scan id> 42
+curl http://127.0.0.1:8000/scans/<scan id>/integrity
+```
+
+The sealer creates `backend/data/signing_key.pem` (mode 0600, gitignored) on its
+first run. It writes seals to `backend/data/provenance_ledger.db`, which the API
+on your laptop reads. Never commit or share the key file.
+
+To start over, stop everything, delete `backend/data/`, and run
+`docker compose down -v`.
+
+## 3. Public URL for the live demo (optional)
+
+```bash
+brew install cloudflared
+cloudflared tunnel --url http://localhost:8000
+```
+
+It prints a `https://<random>.trycloudflare.com` URL that works while the
+command runs, with no account needed. To point the deployed frontend at your
+laptop during a live demo, use that URL as its API URL. Also start the laptop
+API with `FRONTEND_PROD_URL=<Neel's Vercel URL>` so the browser allows the calls
+(CORS).

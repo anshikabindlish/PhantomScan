@@ -26,10 +26,7 @@ import logging
 import sys
 import time
 
-import boto3
-
-from .config import ProvenanceSettings, get_settings, resolve_ledger_path
-from .kms import KmsSigner
+from .config import ProvenanceSettings, build_signer, get_settings, resolve_ledger_path
 from .ledger import SqliteLedger
 from .models import SealRecord
 from .orthanc import OrthancClient
@@ -53,8 +50,7 @@ def build_poller(
         password=settings.orthanc_password,
     )
     ledger = SqliteLedger(str(settings.resolved_ledger_path))
-    kms_client = boto3.client("kms", region_name=settings.aws_region)
-    signer = KmsSigner(key_id=settings.kms_key_id, kms_client=kms_client)
+    signer = build_signer(settings)
     from .sealer import Sealer
 
     sealer = Sealer(ledger, signer)
@@ -91,9 +87,10 @@ def run(settings: ProvenanceSettings, *, once: bool) -> int:
     """Run the poller: a single tick when ``once``, else loop until Ctrl-C."""
     poller, orthanc = build_poller(settings)
     logger.info(
-        "provenance seal poller started: orthanc=%s ledger=%s interval=%ss once=%s",
+        "provenance seal poller started: orthanc=%s ledger=%s signer=%s interval=%ss once=%s",
         settings.orthanc_base_url,
         settings.resolved_ledger_path,
+        getattr(settings, "signer", "?"),
         settings.poll_interval_seconds,
         once,
     )

@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import Field
+from typing import Literal
+
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/provenance/config.py -> backend/
@@ -49,7 +51,13 @@ class ProvenanceSettings(BaseSettings):
     orthanc_username: str | None = None
     orthanc_password: str | None = None
 
-    kms_key_id: str = Field(..., description="KMS signing key id/ARN (required)")
+    # "local" (default, free): an ECDSA P-256 key file next to the ledger.
+    # "kms": AWS KMS asymmetric ECC_NIST_P256 key (requires kms_key_id).
+    signer: Literal["local", "kms"] = "local"
+    signing_key_path: str = "data/signing_key.pem"
+    kms_key_id: str | None = Field(
+        default=None, description="KMS signing key id/ARN (required when signer=kms)"
+    )
     aws_region: str = "us-east-1"
 
     ledger_path: str = "data/provenance_ledger.db"
@@ -60,6 +68,31 @@ class ProvenanceSettings(BaseSettings):
     def resolved_ledger_path(self) -> Path:
         """Absolute ledger path, shared with the API via ``resolve_ledger_path``."""
         return resolve_ledger_path(self.ledger_path)
+
+    @property
+    def resolved_signing_key_path(self) -> Path:
+        """Absolute key path, resolved like the ledger so API and sealer share it."""
+        return resolve_ledger_path(self.signing_key_path)
+
+    @model_validator(mode="after")
+    def _kms_needs_key_id(self) -> "ProvenanceSettings":
+        if self.signer == "kms" and not self.kms_key_id:
+            raise ValueError("PROVENANCE_KMS_KEY_ID is required when PROVENANCE_SIGNER=kms")
+        return self
+
+
+def build_signer(settings: "ProvenanceSettings"):
+    """Build the configured Signer. boto3 is imported only for KMS."""
+    if settings.signer == "kms":
+        import boto3
+
+        from .kms import KmsSigner
+
+        client = boto3.client("kms", region_name=settings.aws_region)
+        return KmsSigner(key_id=settings.kms_key_id, kms_client=client)
+    from .local_signer import LocalSigner
+
+    return LocalSigner(settings.resolved_signing_key_path)
 
 
 def get_settings() -> ProvenanceSettings:

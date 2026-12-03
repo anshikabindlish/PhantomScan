@@ -68,3 +68,5 @@ backend/cache/
 
 # Provenance ledger + poll state shared by the sealer container and the API
 backend/data/
+# Private signing keys (local signer)
+*.pem

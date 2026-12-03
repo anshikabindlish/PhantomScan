@@ -59,7 +59,12 @@ class Sealer:
         if digest != record.digest:
             return Result.TAMPERED
 
-        public_key = self._signer.get_public_key(record.key_id)
+        try:
+            public_key = self._signer.get_public_key(record.key_id)
+        except KeyError:
+            # Sealed with a key we don't hold: the seal can't be confirmed, so
+            # fail closed rather than report the slice as untouched.
+            return Result.TAMPERED
         if not verify_signature(public_key, record.signature, digest):
             return Result.TAMPERED
         return Result.OK
