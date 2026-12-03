@@ -14,38 +14,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-// nrrd-js is a CommonJS module; runs only in the browser.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const nrrd = require('nrrd-js') as {
-  parse: (buffer: ArrayBuffer) => {
-    data: ArrayBufferView;
-    sizes: number[];
-    spacings?: number[];
-    spaceDirections?: Array<number[] | null>;
-    spaceOrigin?: number[];
-  };
-};
+import { parseNrrd } from '@/lib/nrrd';
 
 type Props = {
   volumeUrl: string;
   activeSliceIndex: number;
 };
-
-/** Derive per-axis spacing from NRRD parsed object. */
-function extractSpacing(parsed: {
-  spacings?: number[];
-  spaceDirections?: Array<number[] | null>;
-}): [number, number, number] {
-  if (parsed.spacings && parsed.spacings.length >= 3) {
-    return [parsed.spacings[0], parsed.spacings[1], parsed.spacings[2]];
-  }
-  if (parsed.spaceDirections && parsed.spaceDirections.length >= 3) {
-    return parsed.spaceDirections.map((v) =>
-      v ? Math.sqrt(v.reduce((s, x) => s + x * x, 0)) : 1,
-    ) as [number, number, number];
-  }
-  return [1, 1, 1];
-}
 
 export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
   const axialRef = useRef<HTMLDivElement>(null);
@@ -141,37 +115,17 @@ export function SliceViewers({ volumeUrl, activeSliceIndex }: Props) {
 
         if (controller.signal.aborted) return;
 
-        const volumeNrrd = nrrd.parse(volumeBuffer);
+        const volumeNrrd = await parseNrrd(volumeBuffer);
         const [ni, nj, nk] = volumeNrrd.sizes;
 
         // ── Build vtkImageData ───────────────────────────────────────────────
         const imageData = vtkImageData.newInstance();
         imageData.setDimensions(ni, nj, nk);
-        imageData.setSpacing(extractSpacing(volumeNrrd));
-        if (volumeNrrd.spaceOrigin && volumeNrrd.spaceOrigin.length >= 3) {
-          imageData.setOrigin(
-            volumeNrrd.spaceOrigin as [number, number, number],
-          );
-        }
+        imageData.setSpacing(volumeNrrd.spacing);
+        imageData.setOrigin(volumeNrrd.origin);
 
-        const rawData = volumeNrrd.data as
-          | Int16Array
-          | Int8Array
-          | Uint8Array
-          | Int32Array
-          | Float32Array;
-        const dataTypeMap: Record<string, string> = {
-          Int8Array: 'Int8Array',
-          Uint8Array: 'Uint8Array',
-          Int16Array: 'Int16Array',
-          Uint16Array: 'Uint16Array',
-          Int32Array: 'Int32Array',
-          Uint32Array: 'Uint32Array',
-          Float32Array: 'Float32Array',
-          Float64Array: 'Float64Array',
-        };
-        const typeName =
-          dataTypeMap[rawData.constructor.name] ?? 'Float32Array';
+        const rawData = volumeNrrd.data;
+        const typeName = rawData instanceof Int16Array ? 'Int16Array' : 'Uint8Array';
 
         const scalars = vtkDataArray.newInstance({
           name: 'Scalars',
