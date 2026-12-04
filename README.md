@@ -8,7 +8,7 @@
 
 *The PhantomScan landing page. The scan, slice counts and scores shown here are sample data.*
 
-**Live site:** https://phantomscan.vercel.app · **API:** https://phantomscan-api.onrender.com/scans
+**Live site:** https://phantomscan.vercel.app/3d · **API:** https://phantomscan-api.onrender.com/scans
 
 ## The problem
 
