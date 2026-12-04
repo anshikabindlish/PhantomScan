@@ -1,16 +1,64 @@
 # PhantomScan
 
-Research demo. Not for clinical use.
+**A tumour that was never there.**
 
-PhantomScan detects tampering in CT scans, such as a tumour injected into or removed from a lung scan
-after it left the scanner. **Track 1** seals every slice the moment it reaches the PACS: a SHA-256
-digest of its pixel data and identifiers is signed with an ECDSA P-256 key (a local key file by
-default, or an AWS KMS key), so any later
-edit breaks the signature and is pinpointed to the exact slices. **Track 2** covers scans that were
-never sealed: a physics check looks for breaks in the scanner's noise pattern and flags suspicious
-slices. An AI stage (noise-feature classifier) can localise the edit, but it is experimental and
-**off by default** (`ML_AI_MODE=off`). A plain-English report sums up the findings (Amazon Bedrock,
-with a template fallback).
+> Research demo. Not for clinical use. Public CT-GAN data only.
+
+![PhantomScan landing page: 3D lungs with an injected nodule highlighted and a "seal broken" card](docs/images/landing.webp)
+
+*The PhantomScan landing page. The scan, slice counts and scores shown here are sample data.*
+
+**Live site:** https://phantomscan.vercel.app · **API:** https://phantomscan-api.onrender.com/scans
+
+## The problem
+
+Once a CT scan leaves the scanner, its pixels can be edited. Researchers have shown that a
+generative model can insert a convincing lung tumour into a healthy scan, or erase a real one,
+and that radiologists miss it (Mirsky et al., CT-GAN, USENIX Security 2019). A faked cancer leads
+to needless treatment. An erased one goes untreated. Today a hospital's image archive (PACS) has no
+way to tell an edited scan from a real one.
+
+## What PhantomScan does
+
+PhantomScan checks whether a CT scan has been changed since it was taken. If it has, it shows you
+where, slice by slice and in 3D.
+
+- **Track 1: Provenance seal.** The moment a scan reaches the PACS, every slice is sealed: its
+  pixel data and identifiers are hashed (SHA-256) and signed with an ECDSA P-256 key (a local key
+  file by default, or AWS KMS). When the scan is opened later, every slice is checked against its
+  seal. One changed pixel breaks the seal, and PhantomScan names the exact slice.
+- **Track 2: Forensics for unsealed scans.** Older scans have no seal. For these, a physics check
+  looks for breaks in the scanner's natural noise pattern and flags suspicious slices. An AI stage
+  that localises the edit exists but is experimental and **off by default** (`ML_AI_MODE=off`).
+- **Plain-English report.** Each scan gets a short summary of what was checked and what was found.
+  It states only what the checks found, never a diagnosis (Amazon Bedrock, with a template fallback).
+- **3D viewer.** The web app shows the lungs in 3D, with the changed region highlighted and
+  axial, coronal and sagittal slice views.
+- **MCP server for AI assistants.** Read-only tools let an assistant list scans, verify seals and
+  read de-identified slice data. They never return patient identifiers.
+
+Every scan ends up in one of three states:
+
+| Status | Meaning |
+|---|---|
+| `signed_ok` | Every slice matches its seal. The scan is unchanged since it reached the PACS. |
+| `signed_tampered` | One or more slices no longer match their seal. The changed slices are listed. |
+| `unsigned` | No seal exists. The physics check gives a list of suspicious slices instead. |
+
+## Who it is for
+
+- **Radiologists:** confirm a scan is untouched before reading it.
+- **Hospital security teams:** detect tampering in the PACS and see exactly what changed.
+- **Researchers:** a public, reproducible baseline for medical image integrity.
+
+## Built with Kiro
+
+Built for Kiroween 2026 (Frankenstein category). Every feature began as a Kiro spec (requirements,
+design with correctness properties, tasks) in [`.kiro/specs/`](.kiro/specs). Shared rules live in
+[`.kiro/steering/`](.kiro/steering), agent hooks in [`.kiro/hooks/`](.kiro/hooks), and the custom
+DICOM MCP server is registered in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json).
+
+Team: Anshika (security and backend), Ishika (ML), Neel (frontend).
 
 ## Architecture
 
@@ -19,7 +67,7 @@ with a template fallback).
 - **Backend API** (`backend/app/`, FastAPI): `/scans`, `/scans/{id}/integrity`, plus NRRD volume and mask endpoints. Runs in `fixture` mode (committed synthetic scans, no AWS needed) or `live` mode (Orthanc + ledger + forensics).
 - **Forensics** (`ml/`): physics check and the experimental AI stage. See [ml/MODEL_CARD.md](ml/MODEL_CARD.md).
 - **DICOM MCP server** (`mcp/dicom_mcp/`): read-only tools (`list_scans`, `verify_scan`, `read_tags`, `slice_stats`) for AI assistants. It never returns patient identifiers. Registered in `.kiro/settings/mcp.json`.
-- **Frontend** (`frontend/`): web viewer, by Neel.
+- **Frontend** (`frontend/`, Next.js): scan list, scan report and VTK.js 3D viewer, plus a standalone 3D demo page at `/3d/index.html` (sample data). By Neel.
 - **Scripts** (`scripts/`): `send_scan.py` (C-STORE a folder to Orthanc), `tamper_slice.py` (attacker simulation), `prepare_demo.py`. See [scripts/README.md](scripts/README.md).
 
 ## Quick start: fixture mode
