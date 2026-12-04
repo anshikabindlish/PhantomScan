@@ -116,10 +116,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .honest .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px)}
 .honest ul{margin:0;padding-left:20px;color:#c5d1da}
 .honest li{margin-bottom:10px}
-.close .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:center}
-.team{display:grid;gap:10px}
-.team div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:10px 0;flex-wrap:wrap}
-.team span{color:var(--mute)}
+.close .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:center}
 footer{padding:24px max(5vw,16px);border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 .tag.side{transform:translate(10px,-50%);font:500 12px "IBM Plex Mono",monospace}
 .hud{position:absolute;top:10px;left:10px;z-index:3;width:220px;max-height:calc(100% - 20px);overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(5,8,12,.86);border:1px solid var(--line);font-size:13px;display:none}
@@ -172,7 +169,7 @@ footer{padding:24px max(5vw,16px);border-top:1px solid var(--line);color:var(--m
     <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><g fill="none" stroke-width="2"><path d="M4 7h20" stroke="#8fd3ff"/><path d="M4 12h20" stroke="#8fd3ff"/><path d="M4 17h8M17 17h7" stroke="#ff3d47"/><path d="M4 22h20" stroke="#8fd3ff"/></g><circle cx="14.5" cy="17" r="2" fill="#ff3d47"/></svg>
     PhantomScan
   </a>
-  <div class="links"><a href="#workspace">Workspace</a><a href="#how">How it works</a><a href="#limits">Limits</a><a href="#team">Team</a></div>
+  <div class="links"><a href="#workspace">Workspace</a><a href="#how">How it works</a><a href="#limits">Limits</a></div>
   <a class="btn hot" href="#workspace">Open a scan</a>
 </nav>
 
@@ -180,13 +177,13 @@ footer{padding:24px max(5vw,16px);border-top:1px solid var(--line);color:var(--m
   <div class="stage" id="heroStage"></div>
   <div class="copy">
     <h1>A tumour that was never there.</h1>
-    <p>PhantomScan checks every CT slice against the signature the scanner gave it, then shows you in 3D which part of the lung was changed after the scan was taken.</p>
+    <p>PhantomScan signs every CT slice the moment it reaches the hospital's image server, checks that signature again before anyone reads the scan, then shows you in 3D which part of the lung was changed after the scan was taken.</p>
     <div class="cta"><a class="btn hot" href="#workspace">Inspect a tampered scan</a><a class="btn" href="#how">How it works</a></div>
   </div>
   <aside class="verdict" aria-label="Hero scan verdict">
     <div class="k"><span class="dot"></span>Seal broken on CT-0217</div>
     <div class="big"><span id="heroCount" class="num">14 of 240</span></div>
-    <small id="heroWhere">slices changed after acquisition.</small>
+    <small id="heroWhere">slices changed after the scan was sealed.</small>
   </aside>
 </header>
 
@@ -194,7 +191,7 @@ footer{padding:24px max(5vw,16px);border-top:1px solid var(--line);color:var(--m
   <div class="wrap">
     <div>
       <h2>Malware can paint cancer into a scan.</h2>
-      <p class="lead">In 2019, researchers at Ben-Gurion University showed that a GAN running inside a hospital network can add or erase lung tumours in a CT, and the fakes fooled radiologists. A hospital's image archive has no way to tell. PhantomScan signs each slice at the scanner and checks it again before anyone reads it.</p>
+      <p class="lead">In 2019, researchers at Ben-Gurion University showed that a GAN running inside a hospital network can add or erase lung tumours in a CT, and the fakes fooled radiologists. A hospital's image archive has no way to tell. PhantomScan signs each slice as soon as it reaches the hospital's image server and checks it again before anyone reads it.</p>
     </div>
     <div class="stats">
       <div class="stat"><b class="num">100</b><span>tampered and clean CTs in the CT-GAN dataset we trained on</span></div>
@@ -253,7 +250,7 @@ footer{padding:24px max(5vw,16px);border-top:1px solid var(--line);color:var(--m
       <div class="card step">
         <svg viewBox="0 0 300 120" aria-hidden="true"><g fill="none" stroke-width="2"><rect x="40" y="14" width="150" height="16" rx="3" stroke="#3ee0a1"/><rect x="40" y="38" width="150" height="16" rx="3" stroke="#3ee0a1"/><rect x="40" y="62" width="150" height="16" rx="3" stroke="#ff3d47" fill="rgba(255,61,71,.18)"/><rect x="40" y="86" width="150" height="16" rx="3" stroke="#3ee0a1"/></g><g font-size="12" font-family="IBM Plex Mono" fill="#8d9daa"><text x="204" y="26">sig ✓</text><text x="204" y="50">sig ✓</text><text x="204" y="74" fill="#ff3d47">sig ✗</text><text x="204" y="98">sig ✓</text></g></svg>
         <h3>Seal</h3>
-        <p>The scanner hashes every slice and signs it with an AWS KMS key. Before a read, we re-hash and verify. Any changed pixel fails, and we know exactly which slices.</p>
+        <p>Every slice is hashed with SHA-256 and signed with an ECDSA P-256 key when it arrives from the scanner. Before a read, we re-hash and verify. Any changed pixel fails, and we know exactly which slices.</p>
         <span class="pill s-ok">Definitive</span>
       </div>
       <div class="card step">
@@ -276,24 +273,21 @@ footer{padding:24px max(5vw,16px);border-top:1px solid var(--line);color:var(--m
   <div class="wrap">
     <h2>The seal is proof. The rest are leads.</h2>
     <ul>
-      <li>Only scans signed at the scanner get a definitive answer. Unsigned imports get physics and AI evidence, clearly marked as experimental.</li>
+      <li>Only scans sealed before anyone could touch them get a definitive answer. We sign when a scan reaches the image server, so an edit made on the way there, between scanner and server, would be sealed as if it were real; in a hospital, sealing belongs on or right beside the scanner.</li><li>Unsigned imports get no proof either way, only physics and AI evidence, clearly marked as experimental.</li>
       <li>The CT-GAN dataset has about 113 tampered locations in 100 scans, which is too little for a strong deep model. Our 3D CNN reached AUC 0.70; the noise-feature model reached 0.874.</li>
       <li>Whole-scan AI checks can false-alarm; one clean test scan was flagged. That is why the region view shows a probability, not a verdict.</li>
+      <li>The demo key is a local file on the server; anyone who takes over that server could re-sign edited slices. The code already supports AWS KMS, where the key never leaves AWS hardware, and that is what a hospital deployment should use.</li>
+      <li>The scans on this page are sample data, and the physics check is still experimental: on real CT-GAN scans it rarely pins down the edited slices.</li>
       <li>Research demo. Not for clinical use.</li>
     </ul>
   </div>
 </section>
 
-<section class="band close" id="team">
+<section class="band close" id="start">
   <div class="wrap">
     <div>
       <h2>Trust the scan before you trust the diagnosis.</h2>
       <div class="cta" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><a class="btn hot" href="#workspace">Open the workspace</a><a class="btn" href="https://github.com/anshikabindlish/PhantomScan">Source on GitHub</a></div>
-    </div>
-    <div class="team">
-      <div><b>Anshika Bindlish</b><span>Seal, backend, DICOM server</span></div>
-      <div><b>Neel Mantri</b><span>Frontend and 3D viewer</span></div>
-      <div><b>Ishika Sharma</b><span>Forensics and ML</span></div>
     </div>
   </div>
 </section>
@@ -865,7 +859,7 @@ $('scanList').insertAdjacentHTML('beforeend', SCANS.map((s, i) => `<button class
 
 const MODES = {
   overview: 'The full volume: voxel cloud of both lungs, the airway tree, and any nodules the scan contains.',
-  seal: 'Every slice was signed at the scanner. Green slices still match their signature; red slices were changed afterwards.',
+  seal: 'Every slice was signed when the scan arrived. Green slices still match their signature; red slices were changed afterwards.',
   physics: 'The plane sweeps the volume. Physics scores each slice for unnatural noise or broken continuity with its neighbours.',
   ai: 'Probability that each part of the lung was generated, from the noise-fingerprint model. The red box is the most likely edited cube.'
 };
@@ -875,7 +869,7 @@ const ws = new LungScene($('wsStage'), {interactive: true, labels: true, mode: '
 const hero = new LungScene($('heroStage'), {auto: true, sweep: true, labels: true, mode: 'hero', rad: 4.9, offsetX: 0.75});
 hero.setScan(SCANS[0]);
 $('heroCount').textContent = `${SCANS[0].sealSlices.length} of ${N}`;
-$('heroWhere').textContent = `slices changed after acquisition. A nodule was inserted in the ${lobe(SCANS[0].tamper.p)}.`;
+$('heroWhere').textContent = `slices changed after the scan was sealed. A nodule was inserted in the ${lobe(SCANS[0].tamper.p)}.`;
 
 function physChart() {
   const el = $('physFig'); if (!el) return;
@@ -888,13 +882,13 @@ const physRO = new ResizeObserver(physChart);
 
 function renderEvidence() {
   const s = cur, [cls, word] = statusInfo[s.status];
-  const sealTxt = s.status === 'signed_ok' ? `All ${N} slices match the signature made at the scanner.` : s.status === 'unsigned' ? 'This scan arrived without a scanner signature, so there is no proof either way. Use the leads below.' : `${s.sealSlices.length} of ${N} slices fail their signature: slices ${ranges(s.sealSlices)}.`;
+  const sealTxt = s.status === 'signed_ok' ? `All ${N} slices match the signature made when the scan arrived.` : s.status === 'unsigned' ? 'This scan arrived without a scanner signature, so there is no proof either way. Use the leads below.' : `${s.sealSlices.length} of ${N} slices fail their signature: slices ${ranges(s.sealSlices)}.`;
   $('sealBox').innerHTML = `<div class="row"><span class="title">Seal</span><span class="pill s-ok">Definitive</span></div><div class="seal-big ${cls}">${word}</div><p>${sealTxt}</p>`;
   $('physBox').innerHTML = `<div class="row"><span class="title">Physics</span><span class="pill" style="color:var(--warn)">Experimental</span></div><div class="fig" id="physFig"></div><p>${s.suspicious.length ? `Flags slices ${ranges(s.suspicious)}.` : 'No slice above the 0.5 line.'}${s.falsePhys ? ' The flag near 188 is a known false alarm.' : ''}</p>`;
   const aiCol = s.ai > 0.7 ? 'var(--bad)' : s.ai > 0.4 ? 'var(--warn)' : 'var(--ok)', b = s.box;
   $('aiBox').innerHTML = `<div class="row"><span class="title">Tamper region</span><span class="pill" style="color:var(--warn)">Experimental</span></div><div class="row" style="margin-top:8px"><span>Region score</span><b class="num" style="color:${aiCol}">${s.ai.toFixed(2)}</b></div><div class="meter"><i style="width:${s.ai * 100}%;background:${aiCol}"></i></div><p>${b ? `Most likely edited cube: <span class="num">i ${b.i0}–${b.i1}, j ${b.j0}–${b.j1}, k ${b.k0}–${b.k1}</span>, ${lobe(s.tamper.p)}.` : 'No region above threshold.'}</p>`;
   const rep = {
-    signed_tampered: () => `${s.id}: seal broken. ${s.sealSlices.length} slices (${ranges(s.sealSlices)}) were modified after acquisition. ${s.tamper.kind === 'inject' ? 'Physics and the region model both point to an inserted nodule in the ' : 'The region model points to tissue that was smoothed over in the '}${lobe(s.tamper.p)}. Do not read this scan; request the original from the scanner archive.`,
+    signed_tampered: () => `${s.id}: seal broken. ${s.sealSlices.length} slices (${ranges(s.sealSlices)}) were modified after the scan was sealed. ${s.tamper.kind === 'inject' ? 'Physics and the region model both point to an inserted nodule in the ' : 'The region model points to tissue that was smoothed over in the '}${lobe(s.tamper.p)}. Do not read this scan; request the original from the scanner archive.`,
     signed_ok: () => `${s.id}: seal intact. Every slice matches its scanner signature. The nodule in the ${lobe(s.real[0].p)} is part of the original acquisition.`,
     unsigned: () => `${s.id}: unsigned. No proof is possible. The region model flags the ${lobe(s.tamper.p)} at ${s.ai.toFixed(2)}; treat as a lead and re-acquire if the finding matters.`
   }[s.status]();
